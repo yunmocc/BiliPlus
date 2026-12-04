@@ -1,0 +1,9 @@
+Package: com.yunmocc.biliplus
+Name: BiliPlus
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Description: Bilibili HD iPad enhancement (ads, live UI, CDN, SponsorBlock)
+Maintainer: yunmocc
+Author: yunmocc
+Section: Tweaks
+Depends: mobilesubstrate
