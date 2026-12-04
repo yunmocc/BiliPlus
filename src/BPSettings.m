@@ -226,7 +226,7 @@ void BPOpenBiliPlusSettings(void) {
         }
         if (window) break;
     }
-    if (!window) window = UIApplication.sharedApplication.windows.firstObject;
+    if (!window) return;
 
     UIViewController *root = window.rootViewController;
     while (root.presentedViewController) root = root.presentedViewController;
