@@ -38,6 +38,15 @@ void BPRegisterDefaults(void) {
         BPKeySBHideAfterSkip: @YES,
         BPKeySBMinDuration: @1.0,
         BPKeySBServer: @"https://bsbsb.top/api",
+        @"sb.cat.sponsor": @YES,
+        @"sb.cat.selfpromo": @YES,
+        @"sb.cat.interaction": @YES,
+        @"sb.cat.poi": @YES,
+        @"sb.cat.intro": @YES,
+        @"sb.cat.outro": @YES,
+        @"sb.cat.preview": @YES,
+        @"sb.cat.filler": @YES,
+        @"sb.cat.music_offtopic": @YES,
     };
     [BPStore() registerDefaults:defaults];
 }

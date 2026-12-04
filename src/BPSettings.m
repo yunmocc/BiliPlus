@@ -1,4 +1,5 @@
 #import "BPSettings.h"
+#import "BPCDN.h"
 
 @implementation BPSettingItem
 + (instancetype)switchItem:(NSString *)title key:(NSString *)key defaultValue:(BOOL)value {
@@ -190,6 +191,8 @@ NSArray<BPSection *> *BPRootSections(void) {
         BPSwitch(@"CDN 优选", BPKeyCDNEnabled, YES),
         BPSwitch(@"自动优选", BPKeyCDNAuto, YES),
         BPSwitch(@"显示当前 CDN", BPKeyCDNShowCurrent, YES),
+        [BPSettingItem action:@"CDN 节点测速" action:^{ BPRunCDNSpeedTest(); }],
+        [BPSettingItem action:@"显示当前播放信息" action:^{ BPShowPlaybackInfo(); }],
     ]];
 
     BPSection *sb = [BPSection title:@"空降助手" items:@[
