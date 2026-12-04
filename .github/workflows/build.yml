@@ -8,18 +8,23 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Theos
-        uses: Randomblock1/theos-action@v1
-        with:
-          theos-dir: theos
-          theos-src: https://github.com/theos/theos
-          theos-sdks: https://github.com/theos/sdks
-          theos-sdks-branch: master
+        run: |
+          set -e
+          git clone --recursive https://github.com/theos/theos.git theos
+          mkdir -p theos/toolchain theos/sdks
+          wget --no-verbose https://github.com/kabiroberai/swift-toolchain-linux/releases/download/v2.3.0/swift-5.8-ubuntu22.04.tar.xz -O /tmp/swift.tar.xz
+          tar -xf /tmp/swift.tar.xz -C theos/toolchain
+          wget --no-verbose https://github.com/theos/sdks/archive/master.tar.gz -O /tmp/sdks.tar.gz
+          mkdir -p /tmp/sdks
+          tar -xzf /tmp/sdks.tar.gz -C /tmp/sdks
+          mv /tmp/sdks/*-master/*.sdk theos/sdks/
+          echo "THEOS=$GITHUB_WORKSPACE/theos" >> "$GITHUB_ENV"
 
       - name: Build
         run: |
