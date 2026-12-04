@@ -42,5 +42,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: BiliPlus-dylib
-          path: .theos/**/*.dylib
+          path: .theos/obj/debug/BiliPlus.dylib
           if-no-files-found: error
