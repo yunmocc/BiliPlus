@@ -132,6 +132,23 @@ static BPSettingItem *BPSwitch(NSString *title, NSString *key, BOOL value) {
     return [BPSettingItem switchItem:title key:key defaultValue:value];
 }
 
+static void BPEditString(NSString *title, NSString *key) {
+    UIViewController *top = BPTopViewController();
+    if (!top) return;
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
+                                                                   message:nil
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        textField.text = BPString(key);
+        textField.placeholder = title;
+    }];
+    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"保存" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        BPSetString(key, alert.textFields.firstObject.text);
+    }]];
+    [top presentViewController:alert animated:YES completion:nil];
+}
+
 NSArray<BPSection *> *BPRootSections(void) {
     BPSection *ads = [BPSection title:@"广告拦截" items:@[
         BPSwitch(@"广告拦截总开关", BPKeyAdMaster, YES),
@@ -209,6 +226,8 @@ NSArray<BPSection *> *BPRootSections(void) {
         BPSwitch(@"回顾/预告", @"sb.cat.preview", YES),
         BPSwitch(@"离题闲聊/玩笑", @"sb.cat.filler", YES),
         BPSwitch(@"音乐：非音乐部分", @"sb.cat.music_offtopic", YES),
+        [BPSettingItem action:@"服务器地址" action:^{ BPEditString(@"空降助手服务器", BPKeySBServer); }],
+        [BPSettingItem action:@"私人用户 ID" action:^{ BPEditString(@"私人用户 ID", BPKeySBUserID); }],
     ]];
 
     BPSection *about = [BPSection title:@"关于" items:@[

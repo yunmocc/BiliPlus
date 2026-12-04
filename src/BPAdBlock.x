@@ -164,3 +164,65 @@ static BOOL BPModelIsAd(id object) {
     %orig;
 }
 %end
+
+static void BPHideAdView(UIView *view, BOOL hide) {
+    if (!hide || !view) return;
+    view.hidden = YES;
+    view.alpha = 0;
+}
+
+%hook BBAdCardV3CellView
+- (void)layoutSubviews { %orig; BPHideAdView((UIView *)self, BPAdsOn(BPKeyAdDetailRelated)); }
+%end
+
+%hook BBAdHDVideoInfoRelatesView
+- (void)layoutSubviews { %orig; BPHideAdView((UIView *)self, BPAdsOn(BPKeyAdDetailRelated)); }
+%end
+
+%hook BBAdSearchView
+- (void)layoutSubviews { %orig; BPHideAdView((UIView *)self, BPAdsOn(BPKeyAdSearch)); }
+%end
+
+%hook BBAdSearchBrandCell
+- (void)layoutSubviews { %orig; BPHideAdView((UIView *)self, BPAdsOn(BPKeyAdSearch)); }
+%end
+
+%hook BBAdSearchEffectCell
+- (void)layoutSubviews { %orig; BPHideAdView((UIView *)self, BPAdsOn(BPKeyAdSearch)); }
+%end
+
+%hook BBAdPGView
+- (void)layoutSubviews { %orig; BPHideAdView((UIView *)self, BPAdsOn(BPKeyAdPgc)); }
+%end
+
+%hook BBAdPGEvenView
+- (void)layoutSubviews { %orig; BPHideAdView((UIView *)self, BPAdsOn(BPKeyAdPgc)); }
+%end
+
+%hook BBAdStoryAdInfoContainer
+- (void)layoutSubviews { %orig; BPHideAdView((UIView *)self, BPAdsOn(BPKeyAdStory)); }
+%end
+
+%hook BBAdPlayerAdPanelView
+- (void)layoutSubviews { %orig; BPHideAdView((UIView *)self, BPAdsOn(BPKeyAdInlinePlayer)); }
+%end
+
+%hook BBAdPlayerAdListView
+- (void)layoutSubviews { %orig; BPHideAdView((UIView *)self, BPAdsOn(BPKeyAdInlinePlayer)); }
+%end
+
+%hook BBAdLiveInlinePanelView
+- (void)layoutSubviews { %orig; BPHideAdView((UIView *)self, BPAdsOn(BPKeyAdLive)); }
+%end
+
+%hook BBAdUserSpaceMallCard
+- (void)layoutSubviews { %orig; BPHideAdView((UIView *)self, BPAdsOn(BPKeyAdMine)); }
+%end
+
+%hook BBHD2PhoneUserSpaceMallView
+- (void)layoutSubviews { %orig; BPHideAdView((UIView *)self, BPAdsOn(BPKeyAdMine)); }
+%end
+
+%hook BBHD2PhoneUserSpaceHomeMallCell
+- (void)layoutSubviews { %orig; BPHideAdView((UIView *)self, BPAdsOn(BPKeyAdMine)); }
+%end
