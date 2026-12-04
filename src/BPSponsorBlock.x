@@ -88,12 +88,12 @@ static void BPUpdateSponsorTime(id seekbar, double time) {
 }
 - (void)setDuration:(double)duration {
     %orig;
-    [[BPSponsorBlock shared] refreshProgressView:[self valueForKey:@"trackView"]];
+    [[BPSponsorBlock shared] refreshProgressView:[(id)self valueForKey:@"trackView"]];
 }
 - (void)setupSubviews {
     %orig;
     dispatch_async(dispatch_get_main_queue(), ^{
-        [[BPSponsorBlock shared] refreshProgressView:[self valueForKey:@"trackView"]];
+        [[BPSponsorBlock shared] refreshProgressView:[(id)self valueForKey:@"trackView"]];
     });
 }
 %end

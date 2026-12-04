@@ -84,21 +84,21 @@ static NSSet<NSString *> *BPMineHiddenTitles(void) {
 %hook BBLiveFullScreenTopBar
 - (void)layoutSubviews {
     %orig;
-    BPHideMatching(self, BPLiveHiddenTitles());
+    BPHideMatching((UIView *)self, BPLiveHiddenTitles());
 }
 %end
 
 %hook BBLiveFullScreenTopBarHD
 - (void)layoutSubviews {
     %orig;
-    BPHideMatching(self, BPLiveHiddenTitles());
+    BPHideMatching((UIView *)self, BPLiveHiddenTitles());
 }
 %end
 
 %hook BBLiveFullScreenCenterBarHD
 - (void)layoutSubviews {
     %orig;
-    BPHideMatching(self, BPLiveHiddenTitles());
+    BPHideMatching((UIView *)self, BPLiveHiddenTitles());
 }
 %end
 
@@ -106,9 +106,9 @@ static NSSet<NSString *> *BPMineHiddenTitles(void) {
 - (void)layoutSubviews {
     %orig;
     NSSet *titles = BPLiveHiddenTitles();
-    BPHideMatching(self, titles);
+    BPHideMatching((UIView *)self, titles);
     if (BPBool(BPKeyLiveShopping)) {
-        for (UIView *view in [self.subviews copy]) {
+        for (UIView *view in [((UIView *)self).subviews copy]) {
             NSString *name = NSStringFromClass(view.class);
             if ([name containsString:@"Shop"] || [name containsString:@"Shopping"]) {
                 view.hidden = YES;
@@ -124,7 +124,7 @@ static NSSet<NSString *> *BPMineHiddenTitles(void) {
     %orig;
     if (!BPBool(BPKeyLiveRecommend)) return;
     @try {
-        id recommendVC = [self valueForKey:@"recommendVC"];
+        id recommendVC = [(id)self valueForKey:@"recommendVC"];
         if (recommendVC) {
             UIView *view = [recommendVC valueForKey:@"view"];
             view.hidden = YES;
@@ -139,6 +139,6 @@ static NSSet<NSString *> *BPMineHiddenTitles(void) {
 %hook BBHD2PhoneUserSpaceHomeVC
 - (void)viewDidLayoutSubviews {
     %orig;
-    BPHideMatching(self.view, BPMineHiddenTitles());
+    BPHideMatching(((UIViewController *)self).view, BPMineHiddenTitles());
 }
 %end
