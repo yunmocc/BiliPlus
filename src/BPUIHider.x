@@ -187,7 +187,7 @@ static NSSet<NSString *> *BPMineHiddenTitles(void) {
 %hook BBLiveRoomCommonViewController
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
-    BPHideLiveRepeated(self);
+    BPHideLiveRepeated((UIViewController *)self);
 }
 - (void)viewDidLayoutSubviews {
     %orig;
@@ -200,7 +200,7 @@ static NSSet<NSString *> *BPMineHiddenTitles(void) {
 %hook BBLiveRoomContainerViewControllerHD
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
-    BPHideLiveRepeated(self);
+    BPHideLiveRepeated((UIViewController *)self);
 }
 - (void)viewDidLayoutSubviews {
     %orig;
