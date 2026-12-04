@@ -8,39 +8,34 @@ on:
 
 jobs:
   build:
-    runs-on: macos-13
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install build tools
-        run: |
-          brew install ldid xz
-
       - name: Setup Theos
-        run: |
-          git clone --depth=1 https://github.com/theos/theos.git "$HOME/theos"
-          git clone --depth=1 https://github.com/theos/sdks.git "$HOME/theos/sdks"
-          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+        uses: Randomblock1/theos-action@v1
+        with:
+          theos-dir: theos
+          theos-src: https://github.com/theos/theos
+          theos-sdks: https://github.com/theos/sdks
+          theos-sdks-branch: master
 
       - name: Build
         run: |
+          export THEOS="$GITHUB_WORKSPACE/theos"
           make clean
           make
 
       - name: Verify dylib
         run: |
-          find .theos -name '*.dylib' -maxdepth 6 -print
+          find .theos -name '*.dylib' -print
           DYLIB="$(find .theos -name 'BiliPlus.dylib' -print -quit)"
           test -n "$DYLIB"
-          file "$DYLIB"
-          otool -L "$DYLIB"
 
       - name: Upload dylib
         uses: actions/upload-artifact@v4
         with:
           name: BiliPlus-dylib
-          path: |
-            .theos/**/BiliPlus.dylib
-            .theos/**/*.dylib
+          path: .theos/**/*.dylib
           if-no-files-found: error
