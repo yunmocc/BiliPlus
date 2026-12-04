@@ -40,8 +40,8 @@ static BOOL BPArrayContainsBiliPlus(NSArray *array) {
     if (BPArrayContainsBiliPlus(datas)) return datas;
 
     id model = nil;
-    if ([self respondsToSelector:@selector(arrowModelSettingWithTitle:tapMethod:)]) {
-        model = [self arrowModelSettingWithTitle:@"BiliPlus" tapMethod:@"bp_openBiliPlus"];
+    if ([(id)self respondsToSelector:@selector(arrowModelSettingWithTitle:tapMethod:)]) {
+        model = [(id)self arrowModelSettingWithTitle:@"BiliPlus" tapMethod:@"bp_openBiliPlus"];
     }
     if (!model) return datas;
 
