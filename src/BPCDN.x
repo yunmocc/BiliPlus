@@ -114,9 +114,9 @@ static void BPAttachGesture(UIWindow *window) {
     %orig;
     [[BPMediaRegistry shared] capturePlayerItem:self];
     BPProcessStreams(streams);
-    BPProcessStreams([self valueForKey:@"dashVideoStreams"]);
-    BPProcessStreams([self valueForKey:@"dashAudioStreams"]);
-    BPProcessStreams([self valueForKey:@"streams"]);
+    BPProcessStreams([(id)self valueForKey:@"dashVideoStreams"]);
+    BPProcessStreams([(id)self valueForKey:@"dashAudioStreams"]);
+    BPProcessStreams([(id)self valueForKey:@"streams"]);
 }
 %end
 

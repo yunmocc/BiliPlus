@@ -153,7 +153,7 @@
     }
     [self.skipButton setTitle:[NSString stringWithFormat:@"跳过%@", BPSponsorCategoryName(segment.category)]
                      forState:UIControlStateNormal];
-    UIWindow *window = UIApplication.sharedApplication.keyWindow;
+    UIWindow *window = BPTopViewController().view.window;
     if (!window) {
         for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
             if (![scene isKindOfClass:[UIWindowScene class]]) continue;
