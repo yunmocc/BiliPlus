@@ -41,6 +41,13 @@ static NSString *BPTextOfView(UIView *view) {
 static void BPHideMatching(UIView *root, NSSet<NSString *> *titles) {
     if (!root || titles.count == 0) return;
     for (UIView *subview in [root.subviews copy]) {
+        NSString *className = NSStringFromClass(subview.class);
+        if ([className containsString:@"Danmaku"] ||
+            [className containsString:@"Message"] ||
+            [className containsString:@"Comment"] ||
+            [className containsString:@"Chat"]) {
+            continue;
+        }
         NSString *text = BPTextOfView(subview);
         BOOL matched = NO;
         if (text.length) {
@@ -62,6 +69,64 @@ static void BPHideMatching(UIView *root, NSSet<NSString *> *titles) {
             continue;
         }
         BPHideMatching(subview, titles);
+    }
+}
+
+static void BPHideLiveClassNames(UIView *root, NSSet<NSString *> *titles) {
+    if (!root || titles.count == 0) return;
+    for (UIView *subview in [root.subviews copy]) {
+        NSString *className = NSStringFromClass(subview.class);
+        if ([className containsString:@"Danmaku"] ||
+            [className containsString:@"Message"] ||
+            [className containsString:@"Comment"] ||
+            [className containsString:@"Chat"]) {
+            continue;
+        }
+        BOOL matched = NO;
+        for (NSString *title in titles) {
+            NSString *token = nil;
+            if ([title isEqualToString:@"礼物"]) token = @"Gift";
+            else if ([title isEqualToString:@"购物"] || [title isEqualToString:@"购物车"]) token = @"Shop";
+            else if ([title isEqualToString:@"榜单"] || [title isEqualToString:@"小时榜"] || [title isEqualToString:@"人气榜"]) token = @"Rank";
+            else if ([title isEqualToString:@"活动"]) token = @"Activity";
+            else if ([title isEqualToString:@"任务"] || [title isEqualToString:@"背包"]) token = @"Task";
+            else if ([title isEqualToString:@"预约"]) token = @"Appoint";
+            else if ([title isEqualToString:@"粉丝团"]) token = @"Fans";
+            else if ([title isEqualToString:@"舰长"] || [title isEqualToString:@"大航海"]) token = @"Guard";
+            else if ([title isEqualToString:@"PK"] || [title isEqualToString:@"连麦"]) token = @"PK";
+            else if ([title isEqualToString:@"一起看"]) token = @"Together";
+            else if ([title isEqualToString:@"表情"]) token = @"Emotion";
+            else if ([title isEqualToString:@"红包"]) token = @"RedPacket";
+            if (token && [className containsString:token]) {
+                if ([className containsString:@"Button"] ||
+                    [className containsString:@"Entrance"] ||
+                    [className containsString:@"Module"] ||
+                    [className containsString:@"Bar"] ||
+                    [className containsString:@"Item"] ||
+                    [className containsString:@"Tag"] ||
+                    [className containsString:@"Pendant"]) {
+                    matched = YES;
+                    break;
+                }
+            }
+        }
+        if (matched) {
+            subview.hidden = YES;
+            subview.alpha = 0;
+            continue;
+        }
+        BPHideLiveClassNames(subview, titles);
+    }
+}
+
+static void BPHideLiveRepeated(UIViewController *controller) {
+    for (NSNumber *delay in @[@0.2, @0.8, @1.8, @3.0]) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NSSet *titles = BPLiveHiddenTitles();
+            BPHideMatching(controller.view, titles);
+            BPHideLiveClassNames(controller.view, titles);
+        });
     }
 }
 
@@ -119,7 +184,24 @@ static NSSet<NSString *> *BPMineHiddenTitles(void) {
 }
 %end
 
+%hook BBLiveRoomCommonViewController
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    BPHideLiveRepeated(self);
+}
+- (void)viewDidLayoutSubviews {
+    %orig;
+    NSSet *titles = BPLiveHiddenTitles();
+    BPHideMatching(((UIViewController *)self).view, titles);
+    BPHideLiveClassNames(((UIViewController *)self).view, titles);
+}
+%end
+
 %hook BBLiveRoomContainerViewControllerHD
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    BPHideLiveRepeated(self);
+}
 - (void)viewDidLayoutSubviews {
     %orig;
     if (!BPBool(BPKeyLiveRecommend)) return;
@@ -137,6 +219,15 @@ static NSSet<NSString *> *BPMineHiddenTitles(void) {
 %end
 
 %hook BBHD2PhoneUserSpaceHomeVC
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    for (NSNumber *delay in @[@0.2, @0.8, @1.8]) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            BPHideMatching(((UIViewController *)self).view, BPMineHiddenTitles());
+        });
+    }
+}
 - (void)viewDidLayoutSubviews {
     %orig;
     BPHideMatching(((UIViewController *)self).view, BPMineHiddenTitles());

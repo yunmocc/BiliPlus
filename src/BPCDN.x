@@ -5,6 +5,31 @@
 
 static BOOL BPReorderingSegments = NO;
 
+static NSString *BPPrimaryHostForPreference(void) {
+    NSString *preferred = BPString(BPKeyCDNPreferred) ?: @"auto";
+    if ([preferred isEqualToString:@"ali"]) return @"upos-sz-mirrorali.bilivideo.com";
+    if ([preferred isEqualToString:@"tencent"]) return @"upos-sz-mirrorcos.bilivideo.com";
+    if ([preferred isEqualToString:@"huawei"]) return @"upos-sz-mirrorhw.bilivideo.com";
+    if ([preferred isEqualToString:@"self"]) return @"cn-hbxy-cu-01-11.bilivideo.com";
+    return nil;
+}
+
+static id BPRewriteCDNValue(id value) {
+    NSString *host = BPPrimaryHostForPreference();
+    if (!host.length || !value) return value;
+    NSString *string = [value isKindOfClass:[NSURL class]] ? [(NSURL *)value absoluteString] : value;
+    if (![string isKindOfClass:[NSString class]] || !string.length) return value;
+    if ([string containsString:@"mcdn"] || [string containsString:@"szbdyd"]) return value;
+
+    NSURLComponents *components = [NSURLComponents componentsWithString:string];
+    if (!components.host.length) return value;
+    if ([components.host isEqualToString:host]) return value;
+    components.host = host;
+    NSURL *rewritten = components.URL;
+    if (!rewritten) return value;
+    return [value isKindOfClass:[NSURL class]] ? rewritten : rewritten.absoluteString;
+}
+
 static NSInteger BPRankURLString(NSString *string) {
     if (!string.length) return 3;
     NSURL *url = [NSURL URLWithString:string];
@@ -35,6 +60,12 @@ static void BPReorderSegment(id segment) {
     @try {
         id primary = [segment valueForKey:@"url"];
         NSArray *backups = [segment valueForKey:@"backupUrls"];
+        id rewrittenPrimary = BPRewriteCDNValue(primary);
+        if (rewrittenPrimary && ![rewrittenPrimary isEqual:primary]) {
+            BPSetPrimaryURL(segment, rewrittenPrimary);
+            primary = rewrittenPrimary;
+            NSLog(@"[BiliPlus] CDN preferred host applied: %@", [primary isKindOfClass:[NSURL class]] ? [(NSURL *)primary host] : primary);
+        }
         NSMutableArray *candidates = [NSMutableArray array];
         if (primary) [candidates addObject:primary];
         if ([backups isKindOfClass:[NSArray class]]) [candidates addObjectsFromArray:backups];

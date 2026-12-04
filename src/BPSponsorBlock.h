@@ -15,6 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setBVID:(NSString *)bvid;
 - (void)handleTime:(double)time duration:(double)duration;
 - (void)refreshProgressView:(UIView *)trackView;
+- (NSString *)statusText;
 @end
 
 FOUNDATION_EXPORT NSString *BPSponsorCategoryName(NSString *category);

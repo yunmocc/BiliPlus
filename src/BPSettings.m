@@ -1,5 +1,6 @@
 #import "BPSettings.h"
 #import "BPCDN.h"
+#import "BPSponsorBlock.h"
 
 @implementation BPSettingItem
 + (instancetype)switchItem:(NSString *)title key:(NSString *)key defaultValue:(BOOL)value {
@@ -204,10 +205,26 @@ NSArray<BPSection *> *BPRootSections(void) {
         BPSwitch(@"专栏", BPKeyMineArticle, NO),
     ]];
 
+    NSString *preferred = BPString(BPKeyCDNPreferred) ?: @"auto";
+    NSArray *preferredNames = @[@[@"自动选择", @"auto"], @[@"阿里云 CDN", @"ali"],
+                                @[@"腾讯云 CDN", @"tencent"], @[@"华为云 CDN", @"huawei"],
+                                @[@"B站自建 CDN", @"self"]];
+    NSMutableArray *preferredItems = [NSMutableArray array];
+    for (NSArray *pair in preferredNames) {
+        NSString *name = pair[0];
+        NSString *code = pair[1];
+        BPSettingItem *choice = [BPSettingItem action:[NSString stringWithFormat:@"%@%@", [preferred isEqualToString:code] ? @"✓ " : @"", name]
+                                                    action:^{ BPSetString(BPKeyCDNPreferred, code); }];
+        [preferredItems addObject:choice];
+    }
+    BPSettingItem *preferredItem = [BPSettingItem submenu:@"优先 CDN" children:preferredItems];
+    preferredItem.subtitle = [NSString stringWithFormat:@"当前：%@", preferred];
+
     BPSection *cdn = [BPSection title:@"CDN" items:@[
         BPSwitch(@"CDN 优选", BPKeyCDNEnabled, YES),
         BPSwitch(@"自动优选", BPKeyCDNAuto, YES),
         BPSwitch(@"显示当前 CDN", BPKeyCDNShowCurrent, YES),
+        preferredItem,
         [BPSettingItem action:@"CDN 节点测速" action:^{ BPRunCDNSpeedTest(); }],
         [BPSettingItem action:@"显示当前播放信息" action:^{ BPShowPlaybackInfo(); }],
     ]];
@@ -228,6 +245,14 @@ NSArray<BPSection *> *BPRootSections(void) {
         BPSwitch(@"音乐：非音乐部分", @"sb.cat.music_offtopic", YES),
         [BPSettingItem action:@"服务器地址" action:^{ BPEditString(@"空降助手服务器", BPKeySBServer); }],
         [BPSettingItem action:@"私人用户 ID" action:^{ BPEditString(@"私人用户 ID", BPKeySBUserID); }],
+        [BPSettingItem action:@"空降助手诊断" action:^{
+            UIViewController *top = BPTopViewController();
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"空降助手状态"
+                                                                           message:[[BPSponsorBlock shared] statusText]
+                                                                    preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:@"关闭" style:UIAlertActionStyleCancel handler:nil]];
+            [top presentViewController:alert animated:YES completion:nil];
+        }],
     ]];
 
     BPSection *about = [BPSection title:@"关于" items:@[

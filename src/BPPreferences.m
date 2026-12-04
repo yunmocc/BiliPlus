@@ -32,6 +32,7 @@ void BPRegisterDefaults(void) {
         BPKeyCDNEnabled: @YES,
         BPKeyCDNAuto: @YES,
         BPKeyCDNShowCurrent: @YES,
+        BPKeyCDNPreferred: @"auto",
         BPKeySBEnabled: @YES,
         BPKeySBAutoSkip: @YES,
         BPKeySBShowButton: @YES,
@@ -124,6 +125,7 @@ NSString *const BPKeyMineArticle = @"mine.article";
 NSString *const BPKeyCDNEnabled = @"cdn.enabled";
 NSString *const BPKeyCDNAuto = @"cdn.auto";
 NSString *const BPKeyCDNShowCurrent = @"cdn.show.current";
+NSString *const BPKeyCDNPreferred = @"cdn.preferred";
 
 NSString *const BPKeySBEnabled = @"sb.enabled";
 NSString *const BPKeySBAutoSkip = @"sb.auto.skip";

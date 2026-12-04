@@ -65,6 +65,7 @@ FOUNDATION_EXPORT NSString *const BPKeyMineArticle;
 FOUNDATION_EXPORT NSString *const BPKeyCDNEnabled;
 FOUNDATION_EXPORT NSString *const BPKeyCDNAuto;
 FOUNDATION_EXPORT NSString *const BPKeyCDNShowCurrent;
+FOUNDATION_EXPORT NSString *const BPKeyCDNPreferred;
 
 // SponsorBlock keys
 FOUNDATION_EXPORT NSString *const BPKeySBEnabled;

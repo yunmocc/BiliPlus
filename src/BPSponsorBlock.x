@@ -65,6 +65,15 @@ static void BPUpdateSponsorTime(id seekbar, double time) {
     [[BPSponsorBlock shared] handleTime:time duration:duration];
 }
 
+%hook BBUperGetVideoDetailApi
+- (void)setVideoID:(NSString *)videoID {
+    %orig;
+    if ([videoID isKindOfClass:[NSString class]] && [videoID hasPrefix:@"BV"]) {
+        [[BPSponsorBlock shared] setBVID:videoID];
+    }
+}
+%end
+
 %hook BBPlayerSeekService
 - (id)initWithContext:(id)context {
     self = %orig;
@@ -95,5 +104,19 @@ static void BPUpdateSponsorTime(id seekbar, double time) {
     dispatch_async(dispatch_get_main_queue(), ^{
         [[BPSponsorBlock shared] refreshProgressView:[(id)self valueForKey:@"trackView"]];
     });
+}
+- (void)updateUI {
+    %orig;
+    double time = 0;
+    @try {
+        time = [[(id)self valueForKey:@"currentTime"] doubleValue];
+    } @catch (NSException *e) {
+        (void)e;
+    }
+    BPUpdateSponsorTime(self, time);
+}
+- (void)layoutSubviews {
+    %orig;
+    [[BPSponsorBlock shared] refreshProgressView:[(id)self valueForKey:@"trackView"]];
 }
 %end

@@ -191,6 +191,16 @@
     self.skipButton.hidden = YES;
 }
 
+- (NSString *)statusText {
+    NSMutableString *text = [NSMutableString string];
+    [text appendFormat:@"BVID：%@\n", self.bvid ?: @"未获取"];
+    [text appendFormat:@"片段数：%lu\n", (unsigned long)self.segments.count];
+    [text appendFormat:@"服务器：%@\n", BPString(BPKeySBServer) ?: @"https://bsbsb.top/api"];
+    [text appendFormat:@"自动跳过：%@\n", BPBool(BPKeySBAutoSkip) ? @"开" : @"关"];
+    [text appendFormat:@"显示按钮：%@\n", BPBool(BPKeySBShowButton) ? @"开" : @"关"];
+    return text;
+}
+
 - (void)refreshProgressView:(UIView *)trackView {
     if (!trackView) return;
     self.trackView = trackView;

@@ -111,8 +111,8 @@ void BPShowPlaybackInfo(void) {
 
 void BPRunCDNSpeedTest(void) {
     NSArray<NSString *> *hosts = @[
-        @"upos-sz-mirrorcos.bilivideo.com",
         @"upos-sz-mirrorali.bilivideo.com",
+        @"upos-sz-mirrorcos.bilivideo.com",
         @"upos-sz-mirrorhw.bilivideo.com",
         @"upos-sz-mirrorhwo1.bilivideo.com",
         @"upos-sz-mirror08c.bilivideo.com",
@@ -121,29 +121,39 @@ void BPRunCDNSpeedTest(void) {
 
     UIViewController *top = BPTopViewController();
     UIAlertController *loading = [UIAlertController alertControllerWithTitle:@"CDN 测速"
-                                                                     message:@"正在测试节点…"
+                                                                     message:@"正在下载 1MB 测试数据…"
                                                               preferredStyle:UIAlertControllerStyleAlert];
     if (top) [top presentViewController:loading animated:YES completion:nil];
 
     dispatch_group_t group = dispatch_group_create();
     NSMutableArray<NSString *> *results = [NSMutableArray array];
     NSLock *lock = [NSLock new];
+    NSString *current = [BPMediaRegistry shared].videoURL;
 
     for (NSString *host in hosts) {
         dispatch_group_enter(group);
-        NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"https://%@/", host]];
-        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
-        request.HTTPMethod = @"HEAD";
-        request.timeoutInterval = 5.0;
+        NSString *testURL = nil;
+        if (current.length) {
+            NSURLComponents *components = [NSURLComponents componentsWithString:current];
+            components.host = host;
+            testURL = components.URL.absoluteString;
+        }
+        if (!testURL.length) testURL = [NSString stringWithFormat:@"https://%@/", host];
+
+        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:testURL]];
+        request.HTTPMethod = @"GET";
+        [request setValue:@"bytes=0-1048575" forHTTPHeaderField:@"Range"];
+        request.timeoutInterval = 8.0;
         CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
         NSURLSessionDataTask *task = [NSURLSession.sharedSession dataTaskWithRequest:request
                                                                   completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-            CFAbsoluteTime cost = (CFAbsoluteTimeGetCurrent() - start) * 1000.0;
+            CFAbsoluteTime cost = CFAbsoluteTimeGetCurrent() - start;
             NSString *line;
-            if (error) line = [NSString stringWithFormat:@"%@  失败  %.0fms", host, cost];
-            else {
-                NSInteger code = [(NSHTTPURLResponse *)response statusCode];
-                line = [NSString stringWithFormat:@"%@  HTTP %ld  %.0fms", host, (long)code, cost];
+            if (error || data.length == 0) {
+                line = [NSString stringWithFormat:@"%@  失败  %.0fms", host, cost * 1000.0];
+            } else {
+                double speed = (data.length / 1024.0 / 1024.0) / MAX(cost, 0.001);
+                line = [NSString stringWithFormat:@"%@  %.2f MB/s  %luKB", host, speed, (unsigned long)(data.length / 1024)];
             }
             [lock lock];
             [results addObject:line];
@@ -155,13 +165,16 @@ void BPRunCDNSpeedTest(void) {
 
     dispatch_group_notify(group, dispatch_get_main_queue(), ^{
         [loading dismissViewControllerAnimated:YES completion:^{
-            UIViewController *current = BPTopViewController();
-            if (!current) return;
-            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"CDN 测速结果"
-                                                                           message:[results componentsJoinedByString:@"\n"]
+            UIViewController *currentVC = BPTopViewController();
+            if (!currentVC) return;
+            NSArray *sorted = [results sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+                return [a compare:b];
+            }];
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"CDN 下载测速"
+                                                                           message:[sorted componentsJoinedByString:@"\n"]
                                                                     preferredStyle:UIAlertControllerStyleAlert];
             [alert addAction:[UIAlertAction actionWithTitle:@"关闭" style:UIAlertActionStyleCancel handler:nil]];
-            [current presentViewController:alert animated:YES completion:nil];
+            [currentVC presentViewController:alert animated:YES completion:nil];
         }];
     });
 }
