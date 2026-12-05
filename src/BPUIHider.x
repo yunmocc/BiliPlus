@@ -433,6 +433,45 @@ static void BPMineHideEverywhere(void) {
     }
 }
 
+static BOOL BPLiveLayoutActive(void) {
+    static BOOL cached = NO;
+    static CFAbsoluteTime cachedAt = 0;
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (now - cachedAt < 0.5) return cached;
+    cachedAt = now;
+    cached = BPAnyWindowHasController(@"LiveRoom");
+    return cached;
+}
+
+static CGSize BPCurrentWindowSize(void) {
+    UIWindow *window = BPTopViewController().view.window;
+    if (window) return window.bounds.size;
+    for (UIWindow *candidate in BPAllWindows()) {
+        if (candidate.bounds.size.width > 0 && candidate.bounds.size.height > 0) {
+            return candidate.bounds.size;
+        }
+    }
+    return UIScreen.mainScreen.bounds.size;
+}
+
+static CGRect BPCenterFrameInSize(CGRect frame, CGSize size) {
+    if (frame.size.width <= 0 || frame.size.height <= 0 || size.width <= 0 || size.height <= 0) return frame;
+    CGFloat x = frame.size.width < size.width ? (size.width - frame.size.width) / 2.0 : 0;
+    CGFloat y = frame.size.height < size.height ? (size.height - frame.size.height) / 2.0 : 0;
+    frame.origin = CGPointMake(x, y);
+    return frame;
+}
+
+static void BPCenterViewInSuperview(UIView *view) {
+    if (!view.superview) return;
+    CGRect frame = view.frame;
+    CGSize bounds = view.superview.bounds.size;
+    CGRect centered = BPCenterFrameInSize(frame, bounds);
+    if (fabs(centered.origin.x - frame.origin.x) > 0.5 || fabs(centered.origin.y - frame.origin.y) > 0.5) {
+        view.frame = centered;
+    }
+}
+
 // MARK: - Live bars (real classes used by the app)
 
 %hook BBLivePoliticalFullScreenTopBar
@@ -592,6 +631,33 @@ static void BPMineHideEverywhere(void) {
 - (void)layoutSubviews {
     %orig;
     BPApplyLiveCenterBar(self);
+}
+%end
+
+%hook BBLivePlayerViewLifeCycle
+- (void)_playerLayoutDidChangedForFrame:(CGRect)frame {
+    %orig(BPCenterFrameInSize(frame, BPCurrentWindowSize()));
+}
+%end
+
+%hook BBLiveHierarchyViewManager
+- (void)playerViewWrapper:(UIView *)wrapper layoutDidChanged:(CGRect)frame {
+    CGSize size = wrapper.superview ? wrapper.superview.bounds.size : BPCurrentWindowSize();
+    %orig(wrapper, BPCenterFrameInSize(frame, size));
+}
+%end
+
+%hook IJKSDLGLView
+- (void)layoutSubviews {
+    %orig;
+    if (BPLiveLayoutActive()) BPCenterViewInSuperview((UIView *)self);
+}
+%end
+
+%hook BBLiveAVPlayerView
+- (void)layoutSubviews {
+    %orig;
+    if (BPLiveLayoutActive()) BPCenterViewInSuperview((UIView *)self);
 }
 %end
 
