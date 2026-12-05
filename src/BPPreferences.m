@@ -29,6 +29,7 @@ void BPRegisterDefaults(void) {
         BPKeyAdStory: @YES,
         BPKeyAdDeepClean: @YES,
         BPKeyAdPrivacyClean: @YES,
+        BPKeyLiveAdapt: @YES,
         BPKeyCDNEnabled: @YES,
         BPKeyCDNAuto: @YES,
         BPKeyCDNShowCurrent: @YES,
@@ -95,6 +96,7 @@ NSString *const BPKeyLiveNetworkTip = @"live.network.tip";
 NSString *const BPKeyLiveFollowCard = @"live.follow.card";
 NSString *const BPKeyLiveRedPacket = @"live.redpacket";
 NSString *const BPKeyLiveFreeGift = @"live.free.gift";
+NSString *const BPKeyLiveAdapt = @"live.adapt";
 
 NSString *const BPKeyMineCreator = @"mine.creator";
 NSString *const BPKeyMineUpload = @"mine.upload";

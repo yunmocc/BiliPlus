@@ -47,6 +47,7 @@ FOUNDATION_EXPORT NSString *const BPKeyLiveNetworkTip;
 FOUNDATION_EXPORT NSString *const BPKeyLiveFollowCard;
 FOUNDATION_EXPORT NSString *const BPKeyLiveRedPacket;
 FOUNDATION_EXPORT NSString *const BPKeyLiveFreeGift;
+FOUNDATION_EXPORT NSString *const BPKeyLiveAdapt;
 
 // My page keys
 FOUNDATION_EXPORT NSString *const BPKeyMineCreator;

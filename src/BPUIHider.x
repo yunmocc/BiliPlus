@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import <AVFoundation/AVFoundation.h>
 #import <objc/runtime.h>
 #import "BPPreferences.h"
 #import "BPCDN.h"
@@ -343,7 +344,7 @@ static NSArray<UIWindow *> *BPAllWindows(void) {
 
 static void BPCollectControllerViews(UIViewController *controller, NSString *token, NSMutableArray<UIView *> *views) {
     if (!controller) return;
-    if ([NSStringFromClass(controller.class) containsString:token] && controller.view) {
+    if ([NSStringFromClass(controller.class) containsString:token] && controller.isViewLoaded && controller.view) {
         [views addObject:controller.view];
     }
     if (controller.presentedViewController) {
@@ -368,8 +369,11 @@ static NSArray<UIView *> *BPViewsForControllerToken(NSString *token) {
     return views;
 }
 
-static BOOL BPAnyWindowHasController(NSString *token) {
-    return BPViewsForControllerToken(token).count > 0;
+static BOOL BPAnyVisibleControllerView(NSString *token) {
+    for (UIView *view in BPViewsForControllerToken(token)) {
+        if (view.window) return YES;
+    }
+    return NO;
 }
 
 static void BPApplyBarsInTree(UIView *root) {
@@ -384,6 +388,9 @@ static void BPApplyBarsInTree(UIView *root) {
         BPApplyBarsInTree(subview);
     }
 }
+
+static BOOL BPAdaptLiveLayoutEnabled(void);
+static void BPCenterLivePlayerViewsEverywhere(void);
 
 static void BPHideLiveEverywhere(void) {
     NSMutableArray<NSString *> *tokens = [NSMutableArray array];
@@ -408,6 +415,7 @@ static void BPHideLiveEverywhere(void) {
             BPSetHidden(view, YES);
         }
     }
+    BPCenterLivePlayerViewsEverywhere();
  }
 
 static void BPApplyMineTokens(UIView *root) {
@@ -433,13 +441,17 @@ static void BPMineHideEverywhere(void) {
     }
 }
 
+static BOOL BPAdaptLiveLayoutEnabled(void) {
+    return BPBool(BPKeyLiveAdapt);
+}
+
 static BOOL BPLiveLayoutActive(void) {
     static BOOL cached = NO;
     static CFAbsoluteTime cachedAt = 0;
     CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
     if (now - cachedAt < 0.5) return cached;
     cachedAt = now;
-    cached = BPAnyWindowHasController(@"LiveRoom");
+    cached = BPAnyVisibleControllerView(@"LiveRoom");
     return cached;
 }
 
@@ -454,21 +466,56 @@ static CGSize BPCurrentWindowSize(void) {
     return UIScreen.mainScreen.bounds.size;
 }
 
-static CGRect BPCenterFrameInSize(CGRect frame, CGSize size) {
+static CGRect BPAspectFitCenteredFrame(CGRect frame, CGSize size) {
     if (frame.size.width <= 0 || frame.size.height <= 0 || size.width <= 0 || size.height <= 0) return frame;
-    CGFloat x = frame.size.width < size.width ? (size.width - frame.size.width) / 2.0 : 0;
-    CGFloat y = frame.size.height < size.height ? (size.height - frame.size.height) / 2.0 : 0;
-    frame.origin = CGPointMake(x, y);
+    frame.origin = CGPointMake((size.width - frame.size.width) / 2.0,
+                               (size.height - frame.size.height) / 2.0);
     return frame;
 }
 
-static void BPCenterViewInSuperview(UIView *view) {
+static void BPCenterViewAspectInSuperview(UIView *view) {
     if (!view.superview) return;
     CGRect frame = view.frame;
-    CGSize bounds = view.superview.bounds.size;
-    CGRect centered = BPCenterFrameInSize(frame, bounds);
+    CGRect centered = BPAspectFitCenteredFrame(frame, view.superview.bounds.size);
     if (fabs(centered.origin.x - frame.origin.x) > 0.5 || fabs(centered.origin.y - frame.origin.y) > 0.5) {
         view.frame = centered;
+    }
+}
+
+static BOOL BPLivePlayerRenderClass(NSString *name) {
+    return [name containsString:@"IJKSDLGLView"] ||
+           [name containsString:@"IJKAVPlayerLayerView"] ||
+           [name containsString:@"BBLiveAVPlayerView"];
+}
+
+static void BPFixPlayerLayerGravity(UIView *view) {
+    if (![view respondsToSelector:@selector(playerLayer)]) return;
+    AVPlayerLayer *layer = nil;
+    @try {
+        layer = [view valueForKey:@"playerLayer"];
+    } @catch (NSException *e) {
+        return;
+    }
+    if ([layer isKindOfClass:[AVPlayerLayer class]]) {
+        layer.videoGravity = AVLayerVideoGravityResizeAspect;
+    }
+}
+
+static void BPCenterLivePlayerViewsIn(UIView *root) {
+    if (!root) return;
+    for (UIView *subview in [root.subviews copy]) {
+        if (BPLivePlayerRenderClass(NSStringFromClass(subview.class))) {
+            BPFixPlayerLayerGravity(subview);
+            BPCenterViewAspectInSuperview(subview);
+        }
+        BPCenterLivePlayerViewsIn(subview);
+    }
+}
+
+static void BPCenterLivePlayerViewsEverywhere(void) {
+    if (!BPAdaptLiveLayoutEnabled()) return;
+    for (UIView *view in BPViewsForControllerToken(@"LiveRoom")) {
+        if (view.window) BPCenterLivePlayerViewsIn(view);
     }
 }
 
@@ -636,28 +683,68 @@ static void BPCenterViewInSuperview(UIView *view) {
 
 %hook BBLivePlayerViewLifeCycle
 - (void)_playerLayoutDidChangedForFrame:(CGRect)frame {
-    %orig(BPCenterFrameInSize(frame, BPCurrentWindowSize()));
+    if (!BPAdaptLiveLayoutEnabled()) {
+        %orig;
+        return;
+    }
+    %orig(BPAspectFitCenteredFrame(frame, BPCurrentWindowSize()));
+}
+- (void)relayoutPlayerFrameIsHorizontalScreen:(BOOL)horizontal {
+    %orig;
+    if (BPAdaptLiveLayoutEnabled()) {
+        dispatch_async(dispatch_get_main_queue(), ^{ BPCenterLivePlayerViewsEverywhere(); });
+    }
+}
+- (void)relayoutPlayerPositionWithRatio:(double)ratio isHorizontalScreen:(BOOL)horizontal {
+    %orig;
+    if (BPAdaptLiveLayoutEnabled()) {
+        dispatch_async(dispatch_get_main_queue(), ^{ BPCenterLivePlayerViewsEverywhere(); });
+    }
+}
+%end
+
+%hook BBLivePlayerViewLifeCycleHD
+- (void)relayoutPlayerFrameIsHorizontalScreen:(BOOL)horizontal {
+    %orig;
+    if (BPAdaptLiveLayoutEnabled()) {
+        dispatch_async(dispatch_get_main_queue(), ^{ BPCenterLivePlayerViewsEverywhere(); });
+    }
+}
+- (void)relayoutPlayerPositionWithRatio:(double)ratio isHorizontalScreen:(BOOL)horizontal {
+    %orig;
+    if (BPAdaptLiveLayoutEnabled()) {
+        dispatch_async(dispatch_get_main_queue(), ^{ BPCenterLivePlayerViewsEverywhere(); });
+    }
 }
 %end
 
 %hook BBLiveHierarchyViewManager
 - (void)playerViewWrapper:(UIView *)wrapper layoutDidChanged:(CGRect)frame {
+    if (!BPAdaptLiveLayoutEnabled()) {
+        %orig;
+        return;
+    }
     CGSize size = wrapper.superview ? wrapper.superview.bounds.size : BPCurrentWindowSize();
-    %orig(wrapper, BPCenterFrameInSize(frame, size));
+    %orig(wrapper, BPAspectFitCenteredFrame(frame, size));
 }
 %end
 
 %hook IJKSDLGLView
 - (void)layoutSubviews {
     %orig;
-    if (BPLiveLayoutActive()) BPCenterViewInSuperview((UIView *)self);
+    if (BPAdaptLiveLayoutEnabled() && BPLiveLayoutActive()) {
+        BPCenterViewAspectInSuperview((UIView *)self);
+    }
 }
 %end
 
 %hook BBLiveAVPlayerView
 - (void)layoutSubviews {
     %orig;
-    if (BPLiveLayoutActive()) BPCenterViewInSuperview((UIView *)self);
+    if (BPAdaptLiveLayoutEnabled() && BPLiveLayoutActive()) {
+        BPFixPlayerLayerGravity((UIView *)self);
+        BPCenterViewAspectInSuperview((UIView *)self);
+    }
 }
 %end
 
@@ -711,18 +798,6 @@ static void BPCenterViewInSuperview(UIView *view) {
 }
 %end
 
-%hook UIViewController
-- (void)viewDidAppear:(BOOL)animated {
-    %orig;
-    NSString *name = NSStringFromClass(self.class);
-    if ([name containsString:@"UserCenter"] || [name containsString:@"UserSpaceHome"]) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            BPMineHideEverywhere();
-        });
-    }
-}
-%end
-
 %hook _TtC56srcs_app_mtc_hd_biz_BBHD2_UserCenter2_usercenter_library24FeatureSectionController
 - (NSArray *)sectionController:(id)sectionController viewModelsForObject:(id)object {
     NSArray *models = %orig;
@@ -765,10 +840,10 @@ static void BPCenterViewInSuperview(UIView *view) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *timer) {
-            if (BPAnyWindowHasController(@"LiveRoom")) {
+            if (BPAnyVisibleControllerView(@"LiveRoom")) {
                 BPHideLiveEverywhere();
             }
-            if (BPAnyWindowHasController(@"UserCenter") || BPAnyWindowHasController(@"UserSpaceHome")) {
+            if (BPAnyVisibleControllerView(@"UserCenter") || BPAnyVisibleControllerView(@"UserSpaceHome")) {
                 BPMineHideEverywhere();
             }
         }];

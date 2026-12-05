@@ -162,7 +162,8 @@ NSArray<BPSection *> *BPRootSections(void) {
     ]];
 
     BPSection *live = [BPSection title:@"直播界面" items:@[
-        BPSwitch(@"直播推荐", BPKeyLiveRecommend, NO),
+        BPSwitch(@"去除直播推荐（右侧推荐面板）", BPKeyLiveRecommend, NO),
+        BPSwitch(@"直播画面自适应屏幕（居中）", BPKeyLiveAdapt, YES),
         BPSwitch(@"购物/大家都在买", BPKeyLiveShopping, NO),
         BPSwitch(@"礼物", BPKeyLiveGift, NO),
         BPSwitch(@"活动挂件", BPKeyLiveActivity, NO),
