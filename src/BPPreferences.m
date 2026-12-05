@@ -33,6 +33,7 @@ void BPRegisterDefaults(void) {
         BPKeyCDNAuto: @YES,
         BPKeyCDNShowCurrent: @YES,
         BPKeyCDNPreferred: @"auto",
+        BPKeyCDNForce: @NO,
     };
     [BPStore() registerDefaults:defaults];
 }
@@ -111,3 +112,4 @@ NSString *const BPKeyCDNEnabled = @"cdn.enabled";
 NSString *const BPKeyCDNAuto = @"cdn.auto";
 NSString *const BPKeyCDNShowCurrent = @"cdn.show.current";
 NSString *const BPKeyCDNPreferred = @"cdn.preferred";
+NSString *const BPKeyCDNForce = @"cdn.force";

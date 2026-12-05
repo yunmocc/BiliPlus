@@ -161,6 +161,7 @@ static UIView *BPContainerToHideForMatch(UIView *view) {
         NSString *name = NSStringFromClass(ancestor.class);
         if ([ancestor isKindOfClass:[UICollectionViewCell class]] ||
             [ancestor isKindOfClass:[UITableViewCell class]] ||
+            [ancestor isKindOfClass:[UICollectionReusableView class]] ||
             [ancestor isKindOfClass:[UIControl class]] ||
             [name containsString:@"Entrance"] ||
             [name containsString:@"ItemView"] ||
@@ -401,7 +402,10 @@ static void BPApplyMineTokens(UIView *root) {
 
 static void BPMineHideEverywhere(void) {
     NSSet *titles = BPMineHiddenTitles();
-    for (UIView *view in BPViewsForControllerToken(@"UserSpaceHome")) {
+    NSMutableArray<UIView *> *views = [NSMutableArray array];
+    [views addObjectsFromArray:BPViewsForControllerToken(@"UserCenter")];
+    [views addObjectsFromArray:BPViewsForControllerToken(@"UserSpaceHome")];
+    for (UIView *view in views) {
         BPUnhideMarked(view);
         BPHideMatching(view, titles);
         BPApplyMineTokens(view);
@@ -620,6 +624,49 @@ static void BPMineHideEverywhere(void) {
 }
 %end
 
+%hook UIViewController
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    NSString *name = NSStringFromClass(self.class);
+    if ([name containsString:@"UserCenter"] || [name containsString:@"UserSpaceHome"]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            BPMineHideEverywhere();
+        });
+    }
+}
+%end
+
+%hook _TtC56srcs_app_mtc_hd_biz_BBHD2_UserCenter2_usercenter_library24FeatureSectionController
+- (NSArray *)sectionController:(id)sectionController viewModelsForObject:(id)object {
+    NSArray *models = %orig;
+    NSSet *titles = BPMineHiddenTitles();
+    if (!titles.count || ![models isKindOfClass:[NSArray class]]) return models;
+    NSMutableArray *filtered = [NSMutableArray array];
+    for (id model in models) {
+        NSString *title = nil;
+        @try {
+            title = [model valueForKey:@"title"];
+        } @catch (NSException *e) {
+            (void)e;
+        }
+        if ([title isKindOfClass:[NSString class]] && BPTextMatches(title, titles)) continue;
+        [filtered addObject:model];
+    }
+    return filtered.count == models.count ? models : filtered;
+}
+%end
+
+%hook _TtC56srcs_app_mtc_hd_biz_BBHD2_UserCenter2_usercenter_library24UserCenterViewController
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    BPMineHideEverywhere();
+}
+- (void)viewDidLayoutSubviews {
+    %orig;
+    BPMineHideEverywhere();
+}
+%end
+
 %ctor {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
@@ -627,7 +674,7 @@ static void BPMineHideEverywhere(void) {
             if (BPAnyWindowHasController(@"LiveRoom")) {
                 BPHideLiveEverywhere();
             }
-            if (BPAnyWindowHasController(@"UserSpaceHome")) {
+            if (BPAnyWindowHasController(@"UserCenter") || BPAnyWindowHasController(@"UserSpaceHome")) {
                 BPMineHideEverywhere();
             }
         }];

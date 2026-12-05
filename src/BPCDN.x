@@ -4,22 +4,96 @@
 #import "BPPreferences.h"
 
 static BOOL BPReorderingSegments = NO;
-static NSArray *BPSortedBackupURLs(NSArray *urls);
+static const void *BPPreferredBackupMarker = &BPPreferredBackupMarker;
 
 static NSString *BPPrimaryHostForPreference(void) {
-    NSString *preferred = BPString(BPKeyCDNPreferred) ?: @"auto";
-    if ([preferred isEqualToString:@"ali"]) return @"upos-sz-mirrorali.bilivideo.com";
-    if ([preferred isEqualToString:@"tencent"]) return @"upos-sz-mirrorcos.bilivideo.com";
-    if ([preferred isEqualToString:@"huawei"]) return @"upos-sz-mirrorhw.bilivideo.com";
-    if ([preferred isEqualToString:@"self"]) return @"cn-hbxy-cu-01-11.bilivideo.com";
-    return nil;
+    static NSString *cachedHost = nil;
+    static CFAbsoluteTime cachedAt = 0;
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (now - cachedAt > 2.0) {
+        cachedAt = now;
+        NSString *preferred = BPString(BPKeyCDNPreferred) ?: @"auto";
+        if ([preferred isEqualToString:@"ali"]) cachedHost = @"upos-sz-mirrorali.bilivideo.com";
+        else if ([preferred isEqualToString:@"tencent"]) cachedHost = @"upos-sz-mirrorcos.bilivideo.com";
+        else if ([preferred isEqualToString:@"huawei"]) cachedHost = @"upos-sz-mirrorhw.bilivideo.com";
+        else if ([preferred isEqualToString:@"self"]) cachedHost = @"cn-hbxy-cu-01-11.bilivideo.com";
+        else cachedHost = nil;
+    }
+    return cachedHost;
+}
+
+static BOOL BPCDNEnabledCached(void) {
+    static BOOL cached = YES;
+    static CFAbsoluteTime cachedAt = 0;
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (now - cachedAt > 2.0) {
+        cachedAt = now;
+        cached = BPBool(BPKeyCDNEnabled);
+    }
+    return cached;
+}
+
+static BOOL BPCDNForceCached(void) {
+    static BOOL cached = NO;
+    static CFAbsoluteTime cachedAt = 0;
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (now - cachedAt > 2.0) {
+        cachedAt = now;
+        cached = BPBool(BPKeyCDNForce);
+    }
+    return cached;
+}
+
+static NSString *BPURLStringValue(id value) {
+    if ([value isKindOfClass:[NSURL class]]) return [(NSURL *)value absoluteString];
+    return [value isKindOfClass:[NSString class]] ? value : nil;
+}
+
+static NSString *BPURLHostOfValue(id value) {
+    NSString *string = BPURLStringValue(value);
+    if (!string.length) return nil;
+    return [NSURL URLWithString:string].host.lowercaseString;
+}
+
+static BOOL BPURLIsVOD(id value) {
+    NSString *string = BPURLStringValue(value);
+    if (!string.length) return NO;
+    if (![string containsString:@"/upgcxcode/"]) return NO;
+    if ([string containsString:@"live-bvc"] || [string containsString:@"/live/"]) return NO;
+    return YES;
+}
+
+static BOOL BPSegmentHasPreferredBackup(id segment) {
+    NSString *preferred = BPPrimaryHostForPreference();
+    if (!preferred.length) return NO;
+    NSDictionary *cached = objc_getAssociatedObject(segment, BPPreferredBackupMarker);
+    if ([cached[@"host"] isEqualToString:preferred]) {
+        return [cached[@"available"] boolValue];
+    }
+    BOOL available = NO;
+    @try {
+        NSArray *backups = [segment valueForKey:@"backupUrls"];
+        for (id value in backups) {
+            if ([BPURLHostOfValue(value) isEqualToString:preferred]) {
+                available = YES;
+                break;
+            }
+        }
+    } @catch (NSException *e) {
+        (void)e;
+    }
+    objc_setAssociatedObject(segment, BPPreferredBackupMarker,
+                             @{@"host": preferred, @"available": @(available)},
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return available;
 }
 
 static id BPRewriteCDNValue(id value) {
     NSString *host = BPPrimaryHostForPreference();
     if (!host.length || !value) return value;
-    NSString *string = [value isKindOfClass:[NSURL class]] ? [(NSURL *)value absoluteString] : value;
-    if (![string isKindOfClass:[NSString class]] || !string.length) return value;
+    NSString *string = BPURLStringValue(value);
+    if (!string.length) return value;
+    if (!BPURLIsVOD(value)) return value;
     if ([string containsString:@"mcdn"] || [string containsString:@"szbdyd"]) return value;
 
     NSURLComponents *components = [NSURLComponents componentsWithString:string];
@@ -31,23 +105,6 @@ static id BPRewriteCDNValue(id value) {
     return [value isKindOfClass:[NSURL class]] ? rewritten : rewritten.absoluteString;
 }
 
-static NSInteger BPRankURLString(NSString *string) {
-    if (!string.length) return 3;
-    NSURL *url = [NSURL URLWithString:string];
-    NSString *host = url.host.lowercaseString ?: @"";
-    NSString *query = url.query.lowercaseString ?: @"";
-    if ([query containsString:@"os=mcdn"] ||
-        [host containsString:@"mcdn.bilivideo"] ||
-        [host hasSuffix:@"szbdyd.com"] ||
-        [host hasPrefix:@"pcdn."] ||
-        [host containsString:@".pcdn."]) {
-        return 3;
-    }
-    if ([host hasPrefix:@"cn-"] || [query containsString:@"os=bcache"]) return 0;
-    if ([host containsString:@"upos-"] && [host containsString:@"mirror"]) return 1;
-    return 2;
-}
-
 static void BPSetPrimaryURL(id segment, id value) {
     if (!segment || !value) return;
     Ivar ivar = class_getInstanceVariable([segment class], "_url");
@@ -56,78 +113,68 @@ static void BPSetPrimaryURL(id segment, id value) {
     objc_setAssociatedObject(segment, @selector(setUrl:), value, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+static NSArray *BPSortedBackupURLs(NSArray *urls) {
+    if (![urls isKindOfClass:[NSArray class]] || urls.count < 2) return urls;
+    if (!BPCDNEnabledCached()) return urls;
+    NSString *preferred = BPPrimaryHostForPreference();
+    if (!preferred.length) return urls;
+
+    NSMutableArray *preferredURLs = [NSMutableArray array];
+    NSMutableArray *others = [NSMutableArray array];
+    NSMutableSet *seen = [NSMutableSet set];
+    for (id value in urls) {
+        NSString *string = BPURLStringValue(value);
+        if (!string.length || [seen containsObject:string]) continue;
+        [seen addObject:string];
+        if ([BPURLHostOfValue(value) isEqualToString:preferred]) {
+            [preferredURLs addObject:value];
+        } else {
+            [others addObject:value];
+        }
+    }
+    if (!preferredURLs.count) return urls;
+    return [preferredURLs arrayByAddingObjectsFromArray:others];
+}
+
 static void BPReorderSegment(id segment) {
-    if (!segment || !BPBool(BPKeyCDNEnabled)) return;
+    if (!segment || !BPCDNEnabledCached()) return;
+    NSString *preferred = BPPrimaryHostForPreference();
+    if (!preferred.length) return;
     @try {
         id primary = [segment valueForKey:@"url"];
         NSArray *backups = [segment valueForKey:@"backupUrls"];
-        id rewrittenPrimary = BPRewriteCDNValue(primary);
-        if (rewrittenPrimary && ![rewrittenPrimary isEqual:primary]) {
-            BPSetPrimaryURL(segment, rewrittenPrimary);
-            primary = rewrittenPrimary;
-            NSLog(@"[BiliPlus] CDN preferred host applied: %@", [primary isKindOfClass:[NSURL class]] ? [(NSURL *)primary host] : primary);
-        }
         NSMutableArray *candidates = [NSMutableArray array];
         if (primary) [candidates addObject:primary];
         if ([backups isKindOfClass:[NSArray class]]) [candidates addObjectsFromArray:backups];
 
-        NSMutableArray *unique = [NSMutableArray array];
-        NSMutableSet *seen = [NSMutableSet set];
+        id best = nil;
         for (id value in candidates) {
-            NSString *string = [value isKindOfClass:[NSURL class]] ? [(NSURL *)value absoluteString] : value;
-            if (![string isKindOfClass:[NSString class]] || !string.length) continue;
-            if ([seen containsObject:string]) continue;
-            [seen addObject:string];
-            [unique addObject:value];
+            if ([BPURLHostOfValue(value) isEqualToString:preferred]) {
+                best = value;
+                break;
+            }
         }
-        if (unique.count < 2) return;
+        if (!best) {
+            if (!BPCDNForceCached()) return;
+            id rewritten = BPRewriteCDNValue(primary);
+            if (rewritten && ![BPURLStringValue(rewritten) isEqualToString:BPURLStringValue(primary)]) {
+                BPSetPrimaryURL(segment, rewritten);
+            }
+            return;
+        }
+        if ([BPURLStringValue(best) isEqualToString:BPURLStringValue(primary)]) return;
 
-        NSArray *sorted = BPSortedBackupURLs(unique);
-
-        id best = sorted.firstObject;
-        NSString *bestString = [best isKindOfClass:[NSURL class]] ? [(NSURL *)best absoluteString] : best;
-        NSString *primaryString = [primary isKindOfClass:[NSURL class]] ? [(NSURL *)primary absoluteString] : primary;
         BPReorderingSegments = YES;
-        if (![bestString isEqualToString:primaryString]) {
-            BPSetPrimaryURL(segment, best);
-        }
-        NSMutableArray *newBackups = [sorted mutableCopy];
+        BPSetPrimaryURL(segment, best);
+        NSMutableArray *newBackups = [candidates mutableCopy];
         [newBackups removeObject:best];
         [segment setValue:newBackups forKey:@"backupUrls"];
         BPReorderingSegments = NO;
+        NSLog(@"[BiliPlus] CDN preferred host applied: %@", preferred);
     } @catch (NSException *e) {
         BPReorderingSegments = NO;
         NSLog(@"[BiliPlus] CDN reorder failed: %@", e);
     }
-}
-
-static NSArray *BPSortedBackupURLs(NSArray *urls) {
-    if (![urls isKindOfClass:[NSArray class]] || urls.count < 2) return urls;
-    NSString *preferred = BPPrimaryHostForPreference();
-    NSMutableArray *unique = [NSMutableArray array];
-    NSMutableSet *seen = [NSMutableSet set];
-    for (id value in urls) {
-        NSString *string = [value isKindOfClass:[NSURL class]] ? [(NSURL *)value absoluteString] : value;
-        if (![string isKindOfClass:[NSString class]] || !string.length) continue;
-        if ([seen containsObject:string]) continue;
-        [seen addObject:string];
-        [unique addObject:value];
-    }
-    return [unique sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
-        NSString *sa = [a isKindOfClass:[NSURL class]] ? [(NSURL *)a absoluteString] : a;
-        NSString *sb = [b isKindOfClass:[NSURL class]] ? [(NSURL *)b absoluteString] : b;
-        NSString *ha = [NSURL URLWithString:sa].host.lowercaseString ?: @"";
-        NSString *hb = [NSURL URLWithString:sb].host.lowercaseString ?: @"";
-        if (preferred.length) {
-            BOOL pa = [ha isEqualToString:preferred];
-            BOOL pb = [hb isEqualToString:preferred];
-            if (pa != pb) return pa ? NSOrderedAscending : NSOrderedDescending;
-        }
-        NSInteger ra = BPRankURLString(sa);
-        NSInteger rb = BPRankURLString(sb);
-        if (ra != rb) return ra < rb ? NSOrderedAscending : NSOrderedDescending;
-        return NSOrderedSame;
-    }];
 }
 
 static void BPProcessStreams(NSArray *streams) {
@@ -176,12 +223,16 @@ static void BPAttachGesture(UIWindow *window) {
 %hook IJKMediaAssetStreamSegment
 - (id)url {
     id value = %orig;
-    if (!BPBool(BPKeyCDNEnabled)) return value;
+    if (!BPCDNEnabledCached() || !BPURLIsVOD(value)) return value;
+    NSString *preferred = BPPrimaryHostForPreference();
+    if (!preferred.length) return value;
+    if ([BPURLHostOfValue(value) isEqualToString:preferred]) return value;
+    if (!BPCDNForceCached() && !BPSegmentHasPreferredBackup(self)) return value;
     return BPRewriteCDNValue(value);
 }
 - (NSArray *)backupUrls {
     NSArray *urls = %orig;
-    if (!BPBool(BPKeyCDNEnabled)) return urls;
+    if (!BPCDNEnabledCached()) return urls;
     return BPSortedBackupURLs(urls);
 }
 - (void)setBackupUrls:(NSArray *)urls {

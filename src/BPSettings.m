@@ -222,12 +222,13 @@ NSArray<BPSection *> *BPRootSections(void) {
 
     BPSection *cdn = [BPSection title:@"CDN" items:@[
         BPSwitch(@"CDN 优选", BPKeyCDNEnabled, YES),
-        BPSwitch(@"自动优选", BPKeyCDNAuto, YES),
         BPSwitch(@"显示当前 CDN", BPKeyCDNShowCurrent, YES),
         preferredItem,
+        BPSwitch(@"强制指定 CDN（可能变慢）", BPKeyCDNForce, NO),
         [BPSettingItem action:@"CDN 节点测速" action:^{ BPRunCDNSpeedTest(); }],
         [BPSettingItem action:@"显示当前播放信息" action:^{ BPShowPlaybackInfo(); }],
     ]];
+    cdn.footer = @"优先 CDN 只在官方返回的备选节点中选择，不强制改写未提供的节点，避免首帧变慢。开启“强制指定”后才会改写 host。";
 
     BPSection *about = [BPSection title:@"关于" items:@[
         [BPSettingItem action:@"版本 0.1.0" action:^{}],
