@@ -154,6 +154,27 @@ static BOOL BPTextMatches(NSString *text, NSSet<NSString *> *titles) {
     return NO;
 }
 
+static NSArray *BPFilterMineItemArray(NSArray *items) {
+    NSSet *titles = BPMineHiddenTitles();
+    if (!titles.count || ![items isKindOfClass:[NSArray class]] || !items.count) return items;
+    NSMutableArray *filtered = [NSMutableArray array];
+    for (id item in items) {
+        NSString *title = nil;
+        if ([item isKindOfClass:[NSDictionary class]]) {
+            title = ((NSDictionary *)item)[@"title"];
+        } else {
+            @try {
+                title = [item valueForKey:@"title"];
+            } @catch (NSException *e) {
+                (void)e;
+            }
+        }
+        if ([title isKindOfClass:[NSString class]] && BPTextMatches(title, titles)) continue;
+        [filtered addObject:item];
+    }
+    return filtered.count == items.count ? items : filtered;
+}
+
 static UIView *BPContainerToHideForMatch(UIView *view) {
     UIView *target = view;
     UIView *ancestor = view.superview;
@@ -639,20 +660,27 @@ static void BPMineHideEverywhere(void) {
 %hook _TtC56srcs_app_mtc_hd_biz_BBHD2_UserCenter2_usercenter_library24FeatureSectionController
 - (NSArray *)sectionController:(id)sectionController viewModelsForObject:(id)object {
     NSArray *models = %orig;
-    NSSet *titles = BPMineHiddenTitles();
-    if (!titles.count || ![models isKindOfClass:[NSArray class]]) return models;
-    NSMutableArray *filtered = [NSMutableArray array];
-    for (id model in models) {
-        NSString *title = nil;
-        @try {
-            title = [model valueForKey:@"title"];
-        } @catch (NSException *e) {
-            (void)e;
-        }
-        if ([title isKindOfClass:[NSString class]] && BPTextMatches(title, titles)) continue;
-        [filtered addObject:model];
-    }
-    return filtered.count == models.count ? models : filtered;
+    return BPFilterMineItemArray(models);
+}
+%end
+
+%hook _TtC56srcs_app_mtc_hd_biz_BBHD2_UserCenter2_usercenter_library15UserCenterModel
+- (void)setFeatures:(NSArray *)features {
+    %orig(BPFilterMineItemArray(features));
+}
+- (void)setRecommendItems:(NSArray *)items {
+    %orig(BPFilterMineItemArray(items));
+}
+- (void)setMoreItems:(NSArray *)items {
+    %orig(BPFilterMineItemArray(items));
+}
+- (void)setIsNeedShowUploadBtn:(BOOL)value {
+    if (BPBool(BPKeyMineUpload)) value = NO;
+    %orig(value);
+}
+- (void)setIsNeedShowCreative:(BOOL)value {
+    if (BPBool(BPKeyMineCreator) || BPBool(BPKeyMineCreatorHome)) value = NO;
+    %orig(value);
 }
 %end
 

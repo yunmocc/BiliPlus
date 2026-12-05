@@ -135,11 +135,25 @@ UIViewController *BPTopViewController(void) {
     return root;
 }
 
+static BOOL BPCurrentPageIsLive(void) {
+    UIViewController *top = BPTopViewController();
+    while (top) {
+        NSString *name = NSStringFromClass(top.class);
+        if ([name containsString:@"LiveRoom"] || [name containsString:@"BBLive"]) return YES;
+        top = top.presentedViewController;
+    }
+    return NO;
+}
+
 void BPShowPlaybackInfo(void) {
     UIViewController *top = BPTopViewController();
     if (!top) return;
+    NSString *message = [[BPMediaRegistry shared] infoText];
+    if (BPCurrentPageIsLive()) {
+        message = [@"当前为直播：直播使用独立 CDN，不受“优先 CDN”影响。\n下面是最近一次点播记录的地址：\n\n" stringByAppendingString:message ?: @""];
+    }
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"播放信息"
-                                                                   message:[[BPMediaRegistry shared] infoText]
+                                                                   message:message
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"关闭" style:UIAlertActionStyleCancel handler:nil]];
     [top presentViewController:alert animated:YES completion:nil];
@@ -165,6 +179,14 @@ void BPRunCDNSpeedTest(void) {
     }
 
     UIViewController *top = BPTopViewController();
+    if (BPCurrentPageIsLive()) {
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"CDN 测速"
+                                                                       message:@"当前是直播页面。直播使用独立 CDN，不参与点播优选，请打开一个普通视频后再测速。"
+                                                                preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"关闭" style:UIAlertActionStyleCancel handler:nil]];
+        if (top) [top presentViewController:alert animated:YES completion:nil];
+        return;
+    }
     if (!hostURLs.count) {
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"CDN 测速"
                                                                        message:@"请先播放一个视频，再运行测速。"

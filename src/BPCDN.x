@@ -59,8 +59,34 @@ static BOOL BPURLIsVOD(id value) {
     NSString *string = BPURLStringValue(value);
     if (!string.length) return NO;
     if (![string containsString:@"/upgcxcode/"]) return NO;
-    if ([string containsString:@"live-bvc"] || [string containsString:@"/live/"]) return NO;
+    NSString *lower = string.lowercaseString;
+    if ([lower containsString:@"live-bvc"] ||
+        [lower containsString:@"livecdn"] ||
+        [lower containsString:@"pull-"] ||
+        [lower containsString:@"gotcha"] ||
+        [lower containsString:@"/live/"]) {
+        return NO;
+    }
     return YES;
+}
+
+static BOOL BPLiveContextActive(void) {
+    static BOOL cached = NO;
+    static CFAbsoluteTime cachedAt = 0;
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (now - cachedAt < 0.5) return cached;
+    cachedAt = now;
+    cached = NO;
+    UIViewController *top = BPTopViewController();
+    while (top) {
+        NSString *name = NSStringFromClass(top.class);
+        if ([name containsString:@"LiveRoom"] || [name containsString:@"BBLive"]) {
+            cached = YES;
+            break;
+        }
+        top = top.presentedViewController;
+    }
+    return cached;
 }
 
 static BOOL BPSegmentHasPreferredBackup(id segment) {
@@ -115,7 +141,7 @@ static void BPSetPrimaryURL(id segment, id value) {
 
 static NSArray *BPSortedBackupURLs(NSArray *urls) {
     if (![urls isKindOfClass:[NSArray class]] || urls.count < 2) return urls;
-    if (!BPCDNEnabledCached()) return urls;
+    if (!BPCDNEnabledCached() || BPLiveContextActive()) return urls;
     NSString *preferred = BPPrimaryHostForPreference();
     if (!preferred.length) return urls;
 
@@ -137,7 +163,7 @@ static NSArray *BPSortedBackupURLs(NSArray *urls) {
 }
 
 static void BPReorderSegment(id segment) {
-    if (!segment || !BPCDNEnabledCached()) return;
+    if (!segment || !BPCDNEnabledCached() || BPLiveContextActive()) return;
     NSString *preferred = BPPrimaryHostForPreference();
     if (!preferred.length) return;
     @try {
@@ -231,7 +257,7 @@ static void BPAttachGesture(UIWindow *window) {
 %hook IJKMediaAssetStreamSegment
 - (id)url {
     id value = %orig;
-    if (!BPCDNEnabledCached() || !BPURLIsVOD(value)) return value;
+    if (!BPCDNEnabledCached() || BPLiveContextActive() || !BPURLIsVOD(value)) return value;
     NSString *preferred = BPPrimaryHostForPreference();
     if (!preferred.length) return value;
     if ([BPURLHostOfValue(value) isEqualToString:preferred]) return value;
