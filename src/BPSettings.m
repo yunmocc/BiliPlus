@@ -1,6 +1,5 @@
 #import "BPSettings.h"
 #import "BPCDN.h"
-#import "BPSponsorBlock.h"
 
 @implementation BPSettingItem
 + (instancetype)switchItem:(NSString *)title key:(NSString *)key defaultValue:(BOOL)value {
@@ -143,23 +142,6 @@ static BPSettingItem *BPSwitch(NSString *title, NSString *key, BOOL value) {
     return [BPSettingItem switchItem:title key:key defaultValue:value];
 }
 
-static void BPEditString(NSString *title, NSString *key) {
-    UIViewController *top = BPTopViewController();
-    if (!top) return;
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
-                                                                   message:nil
-                                                            preferredStyle:UIAlertControllerStyleAlert];
-    [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-        textField.text = BPString(key);
-        textField.placeholder = title;
-    }];
-    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"保存" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        BPSetString(key, alert.textFields.firstObject.text);
-    }]];
-    [top presentViewController:alert animated:YES completion:nil];
-}
-
 NSArray<BPSection *> *BPRootSections(void) {
     BPSection *ads = [BPSection title:@"广告拦截" items:@[
         BPSwitch(@"广告拦截总开关", BPKeyAdMaster, YES),
@@ -247,40 +229,13 @@ NSArray<BPSection *> *BPRootSections(void) {
         [BPSettingItem action:@"显示当前播放信息" action:^{ BPShowPlaybackInfo(); }],
     ]];
 
-    BPSection *sb = [BPSection title:@"空降助手" items:@[
-        BPSwitch(@"启用空降助手", BPKeySBEnabled, YES),
-        BPSwitch(@"自动跳过", BPKeySBAutoSkip, YES),
-        BPSwitch(@"显示跳过按钮", BPKeySBShowButton, YES),
-        BPSwitch(@"跳过之后自动隐藏", BPKeySBHideAfterSkip, YES),
-        BPSwitch(@"赞助广告", @"sb.cat.sponsor", YES),
-        BPSwitch(@"无广告/自我推广", @"sb.cat.selfpromo", YES),
-        BPSwitch(@"三连/点赞提醒", @"sb.cat.interaction", YES),
-        BPSwitch(@"精彩时刻/重点", @"sb.cat.poi", YES),
-        BPSwitch(@"过场/开场动画", @"sb.cat.intro", YES),
-        BPSwitch(@"鸣谢/结束画面", @"sb.cat.outro", YES),
-        BPSwitch(@"回顾/预告", @"sb.cat.preview", YES),
-        BPSwitch(@"离题闲聊/玩笑", @"sb.cat.filler", YES),
-        BPSwitch(@"音乐：非音乐部分", @"sb.cat.music_offtopic", YES),
-        BPSwitch(@"前黑/后黑/填充", @"sb.cat.padding", YES),
-        [BPSettingItem action:@"服务器地址（可选）" action:^{ BPEditString(@"空降助手服务器", BPKeySBServer); }],
-        [BPSettingItem action:@"私人用户 ID" action:^{ BPEditString(@"私人用户 ID", BPKeySBUserID); }],
-        [BPSettingItem action:@"空降助手诊断" action:^{
-            UIViewController *top = BPTopViewController();
-            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"空降助手状态"
-                                                                           message:[[BPSponsorBlock shared] statusText]
-                                                                    preferredStyle:UIAlertControllerStyleAlert];
-            [alert addAction:[UIAlertAction actionWithTitle:@"关闭" style:UIAlertActionStyleCancel handler:nil]];
-            [top presentViewController:alert animated:YES completion:nil];
-        }],
-    ]];
-
     BPSection *about = [BPSection title:@"关于" items:@[
         [BPSettingItem action:@"版本 0.1.0" action:^{}],
         [BPSettingItem action:@"BiliPlus · 原版 IPA + dylib" action:^{}],
     ]];
     about.footer = @"本工具仅用于个人学习与本地调试。";
 
-    return @[ads, live, mine, cdn, sb, about];
+    return @[ads, live, mine, cdn, about];
 }
 
 void BPOpenBiliPlusSettings(void) {

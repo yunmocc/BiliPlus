@@ -67,13 +67,4 @@ FOUNDATION_EXPORT NSString *const BPKeyCDNAuto;
 FOUNDATION_EXPORT NSString *const BPKeyCDNShowCurrent;
 FOUNDATION_EXPORT NSString *const BPKeyCDNPreferred;
 
-// SponsorBlock keys
-FOUNDATION_EXPORT NSString *const BPKeySBEnabled;
-FOUNDATION_EXPORT NSString *const BPKeySBAutoSkip;
-FOUNDATION_EXPORT NSString *const BPKeySBShowButton;
-FOUNDATION_EXPORT NSString *const BPKeySBHideAfterSkip;
-FOUNDATION_EXPORT NSString *const BPKeySBMinDuration;
-FOUNDATION_EXPORT NSString *const BPKeySBServer;
-FOUNDATION_EXPORT NSString *const BPKeySBUserID;
-
 NS_ASSUME_NONNULL_END

@@ -33,22 +33,6 @@ void BPRegisterDefaults(void) {
         BPKeyCDNAuto: @YES,
         BPKeyCDNShowCurrent: @YES,
         BPKeyCDNPreferred: @"auto",
-        BPKeySBEnabled: @YES,
-        BPKeySBAutoSkip: @YES,
-        BPKeySBShowButton: @YES,
-        BPKeySBHideAfterSkip: @YES,
-        BPKeySBMinDuration: @1.0,
-        BPKeySBServer: @"https://bsbsb.top/api",
-        @"sb.cat.sponsor": @YES,
-        @"sb.cat.selfpromo": @YES,
-        @"sb.cat.interaction": @YES,
-        @"sb.cat.poi": @YES,
-        @"sb.cat.intro": @YES,
-        @"sb.cat.outro": @YES,
-        @"sb.cat.preview": @YES,
-        @"sb.cat.filler": @YES,
-        @"sb.cat.music_offtopic": @YES,
-        @"sb.cat.padding": @YES,
     };
     [BPStore() registerDefaults:defaults];
 }
@@ -127,11 +111,3 @@ NSString *const BPKeyCDNEnabled = @"cdn.enabled";
 NSString *const BPKeyCDNAuto = @"cdn.auto";
 NSString *const BPKeyCDNShowCurrent = @"cdn.show.current";
 NSString *const BPKeyCDNPreferred = @"cdn.preferred";
-
-NSString *const BPKeySBEnabled = @"sb.enabled";
-NSString *const BPKeySBAutoSkip = @"sb.auto.skip";
-NSString *const BPKeySBShowButton = @"sb.show.button";
-NSString *const BPKeySBHideAfterSkip = @"sb.hide.after.skip";
-NSString *const BPKeySBMinDuration = @"sb.min.duration";
-NSString *const BPKeySBServer = @"sb.server";
-NSString *const BPKeySBUserID = @"sb.user.id";

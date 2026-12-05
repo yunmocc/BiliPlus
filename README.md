@@ -9,7 +9,6 @@ Bilibili HD iPad 原版 IPA + dylib 增强项目。
 - 直播 UI：非核心入口逐个开关
 - 我的页面：创作中心、投稿、创作首页、推荐服务等入口开关
 - CDN：节点测速、优选、当前视频/音频 CDN 显示
-- 空降助手：BilibiliSponsorBlock API、自动跳过、进度条标记
 
 ## 构建
 
