@@ -213,10 +213,18 @@ static void BPAttachGesture(UIWindow *window) {
 - (void)addStreams:(NSArray *)streams {
     %orig;
     [[BPMediaRegistry shared] capturePlayerItem:self];
-    BPProcessStreams(streams);
-    BPProcessStreams([(id)self valueForKey:@"dashVideoStreams"]);
-    BPProcessStreams([(id)self valueForKey:@"dashAudioStreams"]);
-    BPProcessStreams([(id)self valueForKey:@"streams"]);
+    NSMutableSet *processed = [NSMutableSet set];
+    void (^process)(NSArray *) = ^(NSArray *array) {
+        if (![array isKindOfClass:[NSArray class]] || !array.count) return;
+        NSString *key = [NSString stringWithFormat:@"%p", array];
+        if ([processed containsObject:key]) return;
+        [processed addObject:key];
+        BPProcessStreams(array);
+    };
+    process(streams);
+    process([(id)self valueForKey:@"dashVideoStreams"]);
+    process([(id)self valueForKey:@"dashAudioStreams"]);
+    process([(id)self valueForKey:@"streams"]);
 }
 %end
 
@@ -237,6 +245,7 @@ static void BPAttachGesture(UIWindow *window) {
 }
 - (void)setBackupUrls:(NSArray *)urls {
     %orig;
+    objc_setAssociatedObject(self, BPPreferredBackupMarker, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!BPReorderingSegments) BPReorderSegment(self);
 }
 %end

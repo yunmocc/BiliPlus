@@ -31,24 +31,26 @@ static NSString *BPHostFromURLString(NSString *string) {
 
 static NSArray<NSString *> *BPAllSegmentURLs(NSArray *streams) {
     NSMutableArray *urls = [NSMutableArray array];
-    NSMutableSet *seen = [NSMutableSet set];
+    NSMutableSet *hosts = [NSMutableSet set];
     if (![streams isKindOfClass:[NSArray class]]) return urls;
     for (id stream in streams) {
         @try {
             NSArray *segments = [stream valueForKey:@"segments"];
             for (id segment in segments) {
+                NSMutableArray *candidates = [NSMutableArray array];
                 NSString *primary = BPSegmentURL(segment);
-                if (primary.length && ![seen containsObject:primary]) {
-                    [seen addObject:primary];
-                    [urls addObject:primary];
-                }
+                if (primary.length) [candidates addObject:primary];
                 NSArray *backups = [segment valueForKey:@"backupUrls"];
                 for (id value in backups) {
                     NSString *string = BPURLString(value);
-                    if (string.length && ![seen containsObject:string]) {
-                        [seen addObject:string];
-                        [urls addObject:string];
-                    }
+                    if (string.length) [candidates addObject:string];
+                }
+                for (NSString *string in candidates) {
+                    NSString *host = BPHostFromURLString(string);
+                    if (!host.length || [hosts containsObject:host]) continue;
+                    [hosts addObject:host];
+                    [urls addObject:string];
+                    if (urls.count >= 24) return urls;
                 }
             }
         } @catch (NSException *e) {
