@@ -48,6 +48,7 @@ void BPRegisterDefaults(void) {
         @"sb.cat.preview": @YES,
         @"sb.cat.filler": @YES,
         @"sb.cat.music_offtopic": @YES,
+        @"sb.cat.padding": @YES,
     };
     [BPStore() registerDefaults:defaults];
 }

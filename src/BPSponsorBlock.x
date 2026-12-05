@@ -3,13 +3,15 @@
 #import <objc/message.h>
 
 static id BPActiveSeekService = nil;
+static id BPActiveSeekProxy = nil;
 
 void BPSponsorSeekTo(double time) {
-    if (!BPActiveSeekService) return;
+    id target = BPActiveSeekProxy ?: BPActiveSeekService;
+    if (!target) return;
     SEL selector = NSSelectorFromString(@"seekTo:");
-    if ([BPActiveSeekService respondsToSelector:selector]) {
+    if ([target respondsToSelector:selector]) {
         void (*function)(id, SEL, double) = (void (*)(id, SEL, double))objc_msgSend;
-        function(BPActiveSeekService, selector, time);
+        function(target, selector, time);
     }
 }
 
@@ -66,10 +68,44 @@ static void BPUpdateSponsorTime(id seekbar, double time) {
 }
 
 %hook BBUperGetVideoDetailApi
-- (void)setVideoID:(NSString *)videoID {
+- (void)setVideoID:(long long)videoID {
     %orig;
-    if ([videoID isKindOfClass:[NSString class]] && [videoID hasPrefix:@"BV"]) {
-        [[BPSponsorBlock shared] setBVID:videoID];
+    (void)videoID;
+}
+%end
+
+%hook BBResolverUGCParsModel
+- (void)setBvid:(NSString *)bvid {
+    %orig;
+    if ([bvid isKindOfClass:[NSString class]] && [bvid hasPrefix:@"BV"]) {
+        [[BPSponsorBlock shared] setBVID:bvid];
+    }
+}
+%end
+
+%hook BBResolverPGCParsModel
+- (void)setBvid:(NSString *)bvid {
+    %orig;
+    if ([bvid isKindOfClass:[NSString class]] && [bvid hasPrefix:@"BV"]) {
+        [[BPSponsorBlock shared] setBVID:bvid];
+    }
+}
+%end
+
+%hook BBResolverUniteParsModel
+- (void)setBvid:(NSString *)bvid {
+    %orig;
+    if ([bvid isKindOfClass:[NSString class]] && [bvid hasPrefix:@"BV"]) {
+        [[BPSponsorBlock shared] setBVID:bvid];
+    }
+}
+%end
+
+%hook BBVDPlayerFlowConfig
+- (void)setBvid:(NSString *)bvid {
+    %orig;
+    if ([bvid isKindOfClass:[NSString class]] && [bvid hasPrefix:@"BV"]) {
+        [[BPSponsorBlock shared] setBVID:bvid];
     }
 }
 %end
@@ -90,6 +126,52 @@ static void BPUpdateSponsorTime(id seekbar, double time) {
 }
 %end
 
+%hook BBPlayerSeekbarWidgetV2
+- (void)setCurrentTime:(double)time {
+    %orig;
+    BPUpdateSponsorTime(self, time);
+}
+- (void)setDuration:(double)duration {
+    %orig;
+    [[BPSponsorBlock shared] refreshProgressView:[(id)self valueForKey:@"trackView"]];
+}
+- (void)setupSubviews {
+    %orig;
+    @try {
+        id proxy = [(id)self valueForKey:@"seekProxy"];
+        if (proxy) BPActiveSeekProxy = proxy;
+    } @catch (NSException *e) {
+        (void)e;
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [[BPSponsorBlock shared] refreshProgressView:[(id)self valueForKey:@"trackView"]];
+    });
+}
+- (void)didAppear:(BOOL)animated {
+    %orig;
+    @try {
+        id proxy = [(id)self valueForKey:@"seekProxy"];
+        if (proxy) BPActiveSeekProxy = proxy;
+    } @catch (NSException *e) {
+        (void)e;
+    }
+}
+- (void)updateUI {
+    %orig;
+    double time = 0;
+    @try {
+        time = [[(id)self valueForKey:@"currentTime"] doubleValue];
+    } @catch (NSException *e) {
+        (void)e;
+    }
+    BPUpdateSponsorTime(self, time);
+}
+- (void)layoutSubviews {
+    %orig;
+    [[BPSponsorBlock shared] refreshProgressView:[(id)self valueForKey:@"trackView"]];
+}
+%end
+
 %hook BBPlayerSeekbarWidget
 - (void)setCurrentTime:(double)time {
     %orig;
@@ -101,9 +183,24 @@ static void BPUpdateSponsorTime(id seekbar, double time) {
 }
 - (void)setupSubviews {
     %orig;
+    @try {
+        id proxy = [(id)self valueForKey:@"seekProxy"];
+        if (proxy) BPActiveSeekProxy = proxy;
+    } @catch (NSException *e) {
+        (void)e;
+    }
     dispatch_async(dispatch_get_main_queue(), ^{
         [[BPSponsorBlock shared] refreshProgressView:[(id)self valueForKey:@"trackView"]];
     });
+}
+- (void)didAppear:(BOOL)animated {
+    %orig;
+    @try {
+        id proxy = [(id)self valueForKey:@"seekProxy"];
+        if (proxy) BPActiveSeekProxy = proxy;
+    } @catch (NSException *e) {
+        (void)e;
+    }
 }
 - (void)updateUI {
     %orig;

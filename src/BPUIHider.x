@@ -1,13 +1,54 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 #import "BPPreferences.h"
+#import "BPCDN.h"
+
+static const void *BPHiddenMarker = &BPHiddenMarker;
+
+static id BPSafeValue(id object, NSString *key) {
+    if (!object) return nil;
+    @try {
+        return [object valueForKey:key];
+    } @catch (NSException *e) {
+        return nil;
+    }
+}
+
+static UIView *BPViewFromObject(id object) {
+    if (!object) return nil;
+    if ([object isKindOfClass:[UIView class]]) return (UIView *)object;
+    id view = BPSafeValue(object, @"view");
+    return [view isKindOfClass:[UIView class]] ? view : nil;
+}
+
+static void BPSetHidden(UIView *view, BOOL hide) {
+    if (!view) return;
+    if (hide) {
+        objc_setAssociatedObject(view, BPHiddenMarker, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        view.hidden = YES;
+        view.alpha = 0;
+    } else if (objc_getAssociatedObject(view, BPHiddenMarker)) {
+        objc_setAssociatedObject(view, BPHiddenMarker, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        view.hidden = NO;
+        view.alpha = 1;
+    }
+}
+
+static void BPHideObject(id object, NSString *key) {
+    BPSetHidden(BPViewFromObject(object), BPBool(key));
+}
+
+static void BPHideKeyed(id object, NSString *property, NSString *key) {
+    BPHideObject(BPSafeValue(object, property), key);
+}
 
 static NSSet<NSString *> *BPLiveHiddenTitles(void) {
     NSMutableSet *titles = [NSMutableSet set];
     if (BPBool(BPKeyLiveRecommend)) [titles addObjectsFromArray:@[@"推荐", @"直播推荐"]];
-    if (BPBool(BPKeyLiveShopping)) [titles addObjectsFromArray:@[@"购物", @"购物车", @"商品", @"小店", @"带货"]];
-    if (BPBool(BPKeyLiveGift)) [titles addObjectsFromArray:@[@"礼物", @"送礼"]];
-    if (BPBool(BPKeyLiveActivity)) [titles addObjectsFromArray:@[@"活动", @"活动中心"]];
+    if (BPBool(BPKeyLiveShopping)) [titles addObjectsFromArray:@[@"购物", @"购物车", @"商品", @"小店", @"带货", @"大家都在买"]];
+    if (BPBool(BPKeyLiveGift)) [titles addObjectsFromArray:@[@"礼物", @"送礼", @"礼盒"]];
+    if (BPBool(BPKeyLiveActivity)) [titles addObjectsFromArray:@[@"活动", @"活动中心", @"抽奖"]];
     if (BPBool(BPKeyLiveTask)) [titles addObjectsFromArray:@[@"任务", @"背包", @"贵族"]];
     if (BPBool(BPKeyLiveRank)) [titles addObjectsFromArray:@[@"榜单", @"小时榜", @"人气榜", @"排行榜"]];
     if (BPBool(BPKeyLiveReserve)) [titles addObjectsFromArray:@[@"预约"]];
@@ -16,26 +57,133 @@ static NSSet<NSString *> *BPLiveHiddenTitles(void) {
     if (BPBool(BPKeyLivePK)) [titles addObjectsFromArray:@[@"PK", @"连麦", @"连线"]];
     if (BPBool(BPKeyLiveWatchTogether)) [titles addObjectsFromArray:@[@"一起看", @"共同观看"]];
     if (BPBool(BPKeyLiveEmotion)) [titles addObjectsFromArray:@[@"表情"]];
-    if (BPBool(BPKeyLiveDanmakuSetting)) [titles addObjectsFromArray:@[@"弹幕设置", @"弹幕"]];
+    if (BPBool(BPKeyLiveDanmakuSetting)) [titles addObjectsFromArray:@[@"弹幕设置"]];
     if (BPBool(BPKeyLiveLock)) [titles addObjectsFromArray:@[@"锁屏", @"锁定"]];
     if (BPBool(BPKeyLiveSchedule)) [titles addObjectsFromArray:@[@"赛程", @"互动", @"玩法"]];
     if (BPBool(BPKeyLiveNetworkTip)) [titles addObjectsFromArray:@[@"流量提醒", @"流量"]];
-    if (BPBool(BPKeyLiveFollowCard)) [titles addObjectsFromArray:@[@"关注", @"已关注", @"关注卡"]];
+    if (BPBool(BPKeyLiveFollowCard)) [titles addObjectsFromArray:@[@"关注卡", @"关注提示"]];
     if (BPBool(BPKeyLiveRedPacket)) [titles addObjectsFromArray:@[@"红包"]];
     if (BPBool(BPKeyLiveFreeGift)) [titles addObjectsFromArray:@[@"免费礼物", @"礼物气泡"]];
     return titles;
 }
 
+static NSSet<NSString *> *BPMineHiddenTitles(void) {
+    NSMutableSet *titles = [NSMutableSet set];
+    if (BPBool(BPKeyMineCreator)) [titles addObjectsFromArray:@[@"创作中心"]];
+    if (BPBool(BPKeyMineUpload)) [titles addObjectsFromArray:@[@"投稿"]];
+    if (BPBool(BPKeyMineCreatorHome)) [titles addObjectsFromArray:@[@"创作首页"]];
+    if (BPBool(BPKeyMineRecommendService)) [titles addObjectsFromArray:@[@"推荐服务"]];
+    if (BPBool(BPKeyMineActivity)) [titles addObjectsFromArray:@[@"活动中心"]];
+    if (BPBool(BPKeyMineGame)) [titles addObjectsFromArray:@[@"游戏中心"]];
+    if (BPBool(BPKeyMineMall)) [titles addObjectsFromArray:@[@"会员购"]];
+    if (BPBool(BPKeyMineLive)) [titles addObjectsFromArray:@[@"直播"]];
+    if (BPBool(BPKeyMineClass)) [titles addObjectsFromArray:@[@"课堂"]];
+    if (BPBool(BPKeyMineComic)) [titles addObjectsFromArray:@[@"漫画"]];
+    if (BPBool(BPKeyMineArticle)) [titles addObjectsFromArray:@[@"专栏"]];
+    return titles;
+}
+
+static NSArray<NSString *> *BPTokensForLiveKey(NSString *key) {
+    if ([key isEqualToString:BPKeyLiveRecommend]) return @[@"Recommend"];
+    if ([key isEqualToString:BPKeyLiveShopping]) return @[@"Shop", @"Shopping"];
+    if ([key isEqualToString:BPKeyLiveGift]) return @[@"Gift"];
+    if ([key isEqualToString:BPKeyLiveActivity]) return @[@"Activity", @"Lottery", @"Pendant", @"OperationNode"];
+    if ([key isEqualToString:BPKeyLiveTask]) return @[@"Task", @"Backpack", @"Noble"];
+    if ([key isEqualToString:BPKeyLiveRank]) return @[@"Rank"];
+    if ([key isEqualToString:BPKeyLiveReserve]) return @[@"Appoint", @"Reserve"];
+    if ([key isEqualToString:BPKeyLiveFans]) return @[@"Fans"];
+    if ([key isEqualToString:BPKeyLiveGuard]) return @[@"Guard", @"Noble"];
+    if ([key isEqualToString:BPKeyLivePK]) return @[@"PK", @"Battle", @"VoiceLink"];
+    if ([key isEqualToString:BPKeyLiveWatchTogether]) return @[@"Together", @"MultiView"];
+    if ([key isEqualToString:BPKeyLiveEmotion]) return @[@"Emotion"];
+    if ([key isEqualToString:BPKeyLiveDanmakuSetting]) return @[@"DanmakuSetting"];
+    if ([key isEqualToString:BPKeyLiveLock]) return @[@"Lock"];
+    if ([key isEqualToString:BPKeyLiveSchedule]) return @[@"Schedule", @"Topic", @"TabEntrance"];
+    if ([key isEqualToString:BPKeyLiveNetworkTip]) return @[@"NetworkTip", @"Network"];
+    if ([key isEqualToString:BPKeyLiveFollowCard]) return @[@"FollowCard", @"AttentionTip"];
+    if ([key isEqualToString:BPKeyLiveRedPacket]) return @[@"RedPacket"];
+    if ([key isEqualToString:BPKeyLiveFreeGift]) return @[@"Bubble", @"QuickGift"];
+    return @[];
+}
+
+static NSArray<NSString *> *BPTokensForMineKey(NSString *key) {
+    if ([key isEqualToString:BPKeyMineCreator]) return @[@"Creator"];
+    if ([key isEqualToString:BPKeyMineUpload]) return @[@"Upload"];
+    if ([key isEqualToString:BPKeyMineCreatorHome]) return @[@"CreatorHome"];
+    if ([key isEqualToString:BPKeyMineRecommendService]) return @[@"RecommendService", @"Recommend"];
+    if ([key isEqualToString:BPKeyMineActivity]) return @[@"Activity"];
+    if ([key isEqualToString:BPKeyMineGame]) return @[@"Game"];
+    if ([key isEqualToString:BPKeyMineMall]) return @[@"Mall"];
+    if ([key isEqualToString:BPKeyMineLive]) return @[@"Live"];
+    if ([key isEqualToString:BPKeyMineClass]) return @[@"Cheese"];
+    if ([key isEqualToString:BPKeyMineComic]) return @[@"Comic", @"Manga"];
+    if ([key isEqualToString:BPKeyMineArticle]) return @[@"Article"];
+    return @[];
+}
+
 static NSString *BPTextOfView(UIView *view) {
-    if ([view isKindOfClass:[UILabel class]]) return ((UILabel *)view).text;
+    if ([view isKindOfClass:[UILabel class]]) {
+        UILabel *label = (UILabel *)view;
+        if (label.text.length) return label.text;
+        if (label.attributedText.string.length) return label.attributedText.string;
+    }
     if ([view isKindOfClass:[UIButton class]]) {
         UIButton *button = (UIButton *)view;
         NSString *title = [button titleForState:UIControlStateNormal];
         if (title.length) return title;
-        return button.titleLabel.text;
+        if (button.titleLabel.text.length) return button.titleLabel.text;
+        if (button.titleLabel.attributedText.string.length) return button.titleLabel.attributedText.string;
+        NSString *current = [button titleForState:button.state];
+        if (current.length) return current;
     }
-    NSString *label = view.accessibilityLabel;
-    return label.length ? label : nil;
+    if ([view isKindOfClass:[UITextView class]]) {
+        UITextView *textView = (UITextView *)view;
+        if (textView.text.length) return textView.text;
+        if (textView.attributedText.string.length) return textView.attributedText.string;
+    }
+    if (view.accessibilityLabel.length) return view.accessibilityLabel;
+    if (view.accessibilityValue.length) return view.accessibilityValue;
+    return nil;
+}
+
+static BOOL BPTextMatches(NSString *text, NSSet<NSString *> *titles) {
+    if (!text.length) return NO;
+    for (NSString *title in titles) {
+        if ([text isEqualToString:title] || [text containsString:title]) return YES;
+    }
+    return NO;
+}
+
+static UIView *BPContainerToHideForMatch(UIView *view) {
+    UIView *target = view;
+    UIView *ancestor = view.superview;
+    for (int i = 0; i < 6 && ancestor; i++) {
+        NSString *name = NSStringFromClass(ancestor.class);
+        if ([ancestor isKindOfClass:[UICollectionViewCell class]] ||
+            [ancestor isKindOfClass:[UITableViewCell class]] ||
+            [ancestor isKindOfClass:[UIControl class]] ||
+            [name containsString:@"Entrance"] ||
+            [name containsString:@"ItemView"] ||
+            [name containsString:@"Cell"]) {
+            target = ancestor;
+        }
+        if ([ancestor isKindOfClass:[UICollectionView class]] ||
+            [ancestor isKindOfClass:[UITableView class]]) break;
+        ancestor = ancestor.superview;
+    }
+    return target;
+}
+
+static void BPUnhideMarked(UIView *root) {
+    if (!root) return;
+    for (UIView *subview in [root.subviews copy]) {
+        if (objc_getAssociatedObject(subview, BPHiddenMarker)) {
+            objc_setAssociatedObject(subview, BPHiddenMarker, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            subview.hidden = NO;
+            subview.alpha = 1;
+        }
+        BPUnhideMarked(subview);
+    }
 }
 
 static void BPHideMatching(UIView *root, NSSet<NSString *> *titles) {
@@ -49,187 +197,439 @@ static void BPHideMatching(UIView *root, NSSet<NSString *> *titles) {
             continue;
         }
         NSString *text = BPTextOfView(subview);
-        BOOL matched = NO;
-        if (text.length) {
-            for (NSString *title in titles) {
-                if ([text isEqualToString:title] || [text containsString:title]) {
-                    matched = YES;
-                    break;
-                }
-            }
-        }
-        if (matched) {
-            UIView *target = subview;
-            if ([subview isKindOfClass:[UILabel class]] &&
-                [subview.superview isKindOfClass:[UIButton class]]) {
-                target = subview.superview;
-            }
-            target.hidden = YES;
-            target.alpha = 0;
+        if (BPTextMatches(text, titles)) {
+            BPSetHidden(BPContainerToHideForMatch(subview), YES);
             continue;
         }
         BPHideMatching(subview, titles);
     }
 }
 
-static void BPHideLiveClassNames(UIView *root, NSSet<NSString *> *titles) {
-    if (!root || titles.count == 0) return;
+static BOOL BPClassLooksLikeComponent(NSString *name) {
+    static NSArray<NSString *> *suffixes;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        suffixes = @[@"View", @"Button", @"Btn", @"Bar", @"Entrance", @"Module",
+                     @"Item", @"Tag", @"Pendant", @"Widget", @"Label", @"Icon",
+                     @"Container", @"Cell", @"Control"];
+    });
+    for (NSString *suffix in suffixes) {
+        if ([name containsString:suffix]) return YES;
+    }
+    return NO;
+}
+
+static void BPHideByTokens(UIView *root, NSArray<NSString *> *tokens) {
+    if (!root || tokens.count == 0) return;
     for (UIView *subview in [root.subviews copy]) {
-        NSString *className = NSStringFromClass(subview.class);
-        if ([className containsString:@"Danmaku"] ||
-            [className containsString:@"Message"] ||
-            [className containsString:@"Comment"] ||
-            [className containsString:@"Chat"]) {
+        NSString *name = NSStringFromClass(subview.class);
+        if ([name containsString:@"Danmaku"] ||
+            [name containsString:@"Message"] ||
+            [name containsString:@"Comment"] ||
+            [name containsString:@"Chat"]) {
             continue;
         }
         BOOL matched = NO;
-        for (NSString *title in titles) {
-            NSString *token = nil;
-            if ([title isEqualToString:@"礼物"]) token = @"Gift";
-            else if ([title isEqualToString:@"购物"] || [title isEqualToString:@"购物车"]) token = @"Shop";
-            else if ([title isEqualToString:@"榜单"] || [title isEqualToString:@"小时榜"] || [title isEqualToString:@"人气榜"]) token = @"Rank";
-            else if ([title isEqualToString:@"活动"]) token = @"Activity";
-            else if ([title isEqualToString:@"任务"] || [title isEqualToString:@"背包"]) token = @"Task";
-            else if ([title isEqualToString:@"预约"]) token = @"Appoint";
-            else if ([title isEqualToString:@"粉丝团"]) token = @"Fans";
-            else if ([title isEqualToString:@"舰长"] || [title isEqualToString:@"大航海"]) token = @"Guard";
-            else if ([title isEqualToString:@"PK"] || [title isEqualToString:@"连麦"]) token = @"PK";
-            else if ([title isEqualToString:@"一起看"]) token = @"Together";
-            else if ([title isEqualToString:@"表情"]) token = @"Emotion";
-            else if ([title isEqualToString:@"红包"]) token = @"RedPacket";
-            if (token && [className containsString:token]) {
-                if ([className containsString:@"Button"] ||
-                    [className containsString:@"Entrance"] ||
-                    [className containsString:@"Module"] ||
-                    [className containsString:@"Bar"] ||
-                    [className containsString:@"Item"] ||
-                    [className containsString:@"Tag"] ||
-                    [className containsString:@"Pendant"]) {
-                    matched = YES;
-                    break;
-                }
+        for (NSString *token in tokens) {
+            if ([name containsString:token] && BPClassLooksLikeComponent(name)) {
+                matched = YES;
+                break;
             }
         }
         if (matched) {
-            subview.hidden = YES;
-            subview.alpha = 0;
+            BPSetHidden(subview, YES);
             continue;
         }
-        BPHideLiveClassNames(subview, titles);
+        BPHideByTokens(subview, tokens);
     }
 }
 
-static void BPHideLiveRepeated(UIViewController *controller) {
-    for (NSNumber *delay in @[@0.2, @0.8, @1.8, @3.0]) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)),
-                       dispatch_get_main_queue(), ^{
-            NSSet *titles = BPLiveHiddenTitles();
-            BPHideMatching(controller.view, titles);
-            BPHideLiveClassNames(controller.view, titles);
-        });
+static void BPApplyLiveBar(id bar) {
+    BPHideKeyed(bar, @"recommendBtn", BPKeyLiveRecommend);
+    BPHideKeyed(bar, @"fansEntryBtn", BPKeyLiveFans);
+    BPHideKeyed(bar, @"followBtn", BPKeyLiveFollowCard);
+    BPHideKeyed(bar, @"tipView", BPKeyLiveFollowCard);
+    BPHideKeyed(bar, @"onlineGoldRankView", BPKeyLiveRank);
+    BPHideKeyed(bar, @"contributionRankView", BPKeyLiveRank);
+    BPHideKeyed(bar, @"popularRankEntryView", BPKeyLiveRank);
+    BPHideKeyed(bar, @"areaRankEntryView", BPKeyLiveRank);
+    BPHideKeyed(bar, @"mixedRankEntryView", BPKeyLiveRank);
+    BPHideKeyed(bar, @"appointmentEntryView", BPKeyLiveReserve);
+    BPHideKeyed(bar, @"officialProgrammeView", BPKeyLiveSchedule);
+    BPHideKeyed(bar, @"playPendantView", BPKeyLiveActivity);
+    BPHideKeyed(bar, @"topicEntranceView", BPKeyLiveSchedule);
+    BPHideKeyed(bar, @"tabEntranceView", BPKeyLiveSchedule);
+    BPHideKeyed(bar, @"multiViewEntryView", BPKeyLiveWatchTogether);
+    BPHideKeyed(bar, @"superChatPanelView", BPKeyLiveRedPacket);
+
+    BPHideKeyed(bar, @"giftButton", BPKeyLiveGift);
+    BPHideKeyed(bar, @"quickGiftButton", BPKeyLiveGift);
+    BPHideKeyed(bar, @"giftButtonRedNoticeView", BPKeyLiveGift);
+    BPHideKeyed(bar, @"emotionButton", BPKeyLiveEmotion);
+    BPHideKeyed(bar, @"danmakuSettingButton", BPKeyLiveDanmakuSetting);
+    BPHideKeyed(bar, @"bubbleModule", BPKeyLiveFreeGift);
+
+    id shopModule = BPSafeValue(bar, @"shopModule");
+    BPHideObject(shopModule, BPKeyLiveShopping);
+    BPHideObject(BPSafeValue(shopModule, @"shoppingEntranceController"), BPKeyLiveShopping);
+    BPHideObject(BPSafeValue(bar, @"emotionModule"), BPKeyLiveEmotion);
+
+    id entranceArray = BPSafeValue(bar, @"entranceArray");
+    if ([entranceArray isKindOfClass:[NSArray class]]) {
+        NSMutableArray<NSString *> *tokens = [NSMutableArray array];
+        for (NSString *key in @[BPKeyLiveGift, BPKeyLiveShopping, BPKeyLiveActivity,
+                                BPKeyLiveTask, BPKeyLiveRank, BPKeyLiveReserve,
+                                BPKeyLiveFans, BPKeyLiveGuard, BPKeyLivePK,
+                                BPKeyLiveWatchTogether, BPKeyLiveEmotion,
+                                BPKeyLiveSchedule, BPKeyLiveRedPacket]) {
+            if (BPBool(key)) [tokens addObjectsFromArray:BPTokensForLiveKey(key)];
+        }
+        BPHideByTokens((UIView *)bar, tokens);
+    }
+
+    NSMutableArray<NSString *> *allTokens = [NSMutableArray array];
+    for (NSString *key in @[BPKeyLiveRecommend, BPKeyLiveShopping, BPKeyLiveGift,
+                            BPKeyLiveActivity, BPKeyLiveTask, BPKeyLiveRank,
+                            BPKeyLiveReserve, BPKeyLiveFans, BPKeyLiveGuard,
+                            BPKeyLivePK, BPKeyLiveWatchTogether, BPKeyLiveEmotion,
+                            BPKeyLiveDanmakuSetting, BPKeyLiveLock, BPKeyLiveSchedule,
+                            BPKeyLiveNetworkTip, BPKeyLiveFollowCard, BPKeyLiveRedPacket,
+                            BPKeyLiveFreeGift]) {
+        if (BPBool(key)) [allTokens addObjectsFromArray:BPTokensForLiveKey(key)];
+    }
+    BPHideByTokens((UIView *)bar, allTokens);
+}
+
+static void BPApplyLiveCenterBar(id bar) {
+    BPHideKeyed(bar, @"activityOperationView", BPKeyLiveActivity);
+    BPHideKeyed(bar, @"lotteryNodeContainerView", BPKeyLiveActivity);
+    BPHideKeyed(bar, @"topOperationNodeView", BPKeyLiveActivity);
+    BPHideKeyed(bar, @"bottomOperationNodeView", BPKeyLiveActivity);
+    BPHideKeyed(bar, @"rightBarView", BPKeyLiveRank);
+}
+
+static NSArray<UIWindow *> *BPAllWindows(void) {
+    NSMutableArray *windows = [NSMutableArray array];
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+        for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+            [windows addObject:window];
+        }
+    }
+    return windows;
+}
+
+static void BPCollectControllerViews(UIViewController *controller, NSString *token, NSMutableArray<UIView *> *views) {
+    if (!controller) return;
+    if ([NSStringFromClass(controller.class) containsString:token] && controller.view) {
+        [views addObject:controller.view];
+    }
+    if (controller.presentedViewController) {
+        BPCollectControllerViews(controller.presentedViewController, token, views);
+    }
+    if ([controller isKindOfClass:[UINavigationController class]]) {
+        BPCollectControllerViews(((UINavigationController *)controller).topViewController, token, views);
+    }
+    if ([controller isKindOfClass:[UITabBarController class]]) {
+        BPCollectControllerViews(((UITabBarController *)controller).selectedViewController, token, views);
+    }
+    for (UIViewController *child in controller.childViewControllers) {
+        BPCollectControllerViews(child, token, views);
     }
 }
 
-static NSSet<NSString *> *BPMineHiddenTitles(void) {
-    NSMutableSet *titles = [NSMutableSet set];
-    if (BPBool(BPKeyMineCreator)) [titles addObject:@"创作中心"];
-    if (BPBool(BPKeyMineUpload)) [titles addObject:@"投稿"];
-    if (BPBool(BPKeyMineCreatorHome)) [titles addObject:@"创作首页"];
-    if (BPBool(BPKeyMineRecommendService)) [titles addObject:@"推荐服务"];
-    if (BPBool(BPKeyMineActivity)) [titles addObject:@"活动中心"];
-    if (BPBool(BPKeyMineGame)) [titles addObject:@"游戏中心"];
-    if (BPBool(BPKeyMineMall)) [titles addObject:@"会员购"];
-    if (BPBool(BPKeyMineLive)) [titles addObject:@"直播"];
-    if (BPBool(BPKeyMineClass)) [titles addObject:@"课堂"];
-    if (BPBool(BPKeyMineComic)) [titles addObject:@"漫画"];
-    if (BPBool(BPKeyMineArticle)) [titles addObject:@"专栏"];
-    return titles;
+static NSArray<UIView *> *BPViewsForControllerToken(NSString *token) {
+    NSMutableArray<UIView *> *views = [NSMutableArray array];
+    for (UIWindow *window in BPAllWindows()) {
+        BPCollectControllerViews(window.rootViewController, token, views);
+    }
+    return views;
 }
+
+static BOOL BPAnyWindowHasController(NSString *token) {
+    return BPViewsForControllerToken(token).count > 0;
+}
+
+static void BPApplyBarsInTree(UIView *root) {
+    if (!root) return;
+    for (UIView *subview in [root.subviews copy]) {
+        NSString *name = NSStringFromClass(subview.class);
+        if ([name containsString:@"CenterBar"]) {
+            BPApplyLiveCenterBar(subview);
+        } else if ([name containsString:@"TopBar"] || [name containsString:@"BottomBar"]) {
+            BPApplyLiveBar(subview);
+        }
+        BPApplyBarsInTree(subview);
+    }
+}
+
+static void BPHideLiveEverywhere(void) {
+    NSMutableArray<NSString *> *tokens = [NSMutableArray array];
+    for (NSString *key in @[BPKeyLiveRecommend, BPKeyLiveShopping, BPKeyLiveGift,
+                            BPKeyLiveActivity, BPKeyLiveTask, BPKeyLiveRank,
+                            BPKeyLiveReserve, BPKeyLiveFans, BPKeyLiveGuard,
+                            BPKeyLivePK, BPKeyLiveWatchTogether, BPKeyLiveEmotion,
+                            BPKeyLiveDanmakuSetting, BPKeyLiveLock, BPKeyLiveSchedule,
+                            BPKeyLiveNetworkTip, BPKeyLiveFollowCard, BPKeyLiveRedPacket,
+                            BPKeyLiveFreeGift]) {
+        if (BPBool(key)) [tokens addObjectsFromArray:BPTokensForLiveKey(key)];
+    }
+    NSSet *titles = BPLiveHiddenTitles();
+    for (UIView *view in BPViewsForControllerToken(@"LiveRoom")) {
+        BPUnhideMarked(view);
+        BPApplyBarsInTree(view);
+        BPHideMatching(view, titles);
+        BPHideByTokens(view, tokens);
+    }
+    if (BPBool(BPKeyLiveRecommend)) {
+        for (UIView *view in BPViewsForControllerToken(@"LiveRoomRecommend")) {
+            BPSetHidden(view, YES);
+        }
+    }
+ }
+
+static void BPApplyMineTokens(UIView *root) {
+    NSMutableArray<NSString *> *tokens = [NSMutableArray array];
+    for (NSString *key in @[BPKeyMineCreator, BPKeyMineUpload, BPKeyMineCreatorHome,
+                            BPKeyMineRecommendService, BPKeyMineActivity, BPKeyMineGame,
+                            BPKeyMineMall, BPKeyMineLive, BPKeyMineClass,
+                            BPKeyMineComic, BPKeyMineArticle]) {
+        if (BPBool(key)) [tokens addObjectsFromArray:BPTokensForMineKey(key)];
+    }
+    BPHideByTokens(root, tokens);
+}
+
+static void BPMineHideEverywhere(void) {
+    NSSet *titles = BPMineHiddenTitles();
+    for (UIView *view in BPViewsForControllerToken(@"UserSpaceHome")) {
+        BPUnhideMarked(view);
+        BPHideMatching(view, titles);
+        BPApplyMineTokens(view);
+    }
+}
+
+// MARK: - Live bars (real classes used by the app)
+
+%hook BBLivePoliticalFullScreenTopBar
+- (void)layoutSubviews {
+    %orig;
+    BPApplyLiveBar(self);
+}
+%end
 
 %hook BBLiveFullScreenTopBar
 - (void)layoutSubviews {
     %orig;
-    BPHideMatching((UIView *)self, BPLiveHiddenTitles());
+    BPApplyLiveBar(self);
+}
+- (void)setRecommendBtnHidden:(BOOL)hidden {
+    if (BPBool(BPKeyLiveRecommend)) hidden = YES;
+    %orig;
 }
 %end
 
 %hook BBLiveFullScreenTopBarHD
 - (void)layoutSubviews {
     %orig;
-    BPHideMatching((UIView *)self, BPLiveHiddenTitles());
+    BPApplyLiveBar(self);
 }
 %end
 
-%hook BBLiveFullScreenCenterBarHD
+%hook BBLiveBaseFullScreenBottomBar
 - (void)layoutSubviews {
     %orig;
-    BPHideMatching((UIView *)self, BPLiveHiddenTitles());
+    BPApplyLiveBar(self);
+}
+%end
+
+%hook BBLiveBaseFullScreenTopBar
+- (void)layoutSubviews {
+    %orig;
+    BPApplyLiveBar(self);
+}
+%end
+
+%hook BBLiveVerticalTopBar
+- (void)layoutSubviews {
+    %orig;
+    BPApplyLiveBar(self);
+}
+%end
+
+%hook BBLiveVerticalTopBarHD
+- (void)layoutSubviews {
+    %orig;
+    BPApplyLiveBar(self);
+}
+%end
+
+%hook BBLivePoliticalFullScreenBottomBar
+- (void)layoutSubviews {
+    %orig;
+    BPApplyLiveBar(self);
+}
+- (void)layout {
+    %orig;
+    BPApplyLiveBar(self);
+}
+- (void)setGiftButtonHidden:(BOOL)hidden {
+    if (BPBool(BPKeyLiveGift)) hidden = YES;
+    %orig;
+}
+- (void)setGiftRedNoticeViewHidden:(BOOL)hidden {
+    if (BPBool(BPKeyLiveGift)) hidden = YES;
+    %orig;
+}
+- (void)setDanmakuSettingHidden:(BOOL)hidden {
+    if (BPBool(BPKeyLiveDanmakuSetting)) hidden = YES;
+    %orig;
 }
 %end
 
 %hook BBLiveFullScreenBottomBar
 - (void)layoutSubviews {
     %orig;
-    NSSet *titles = BPLiveHiddenTitles();
-    BPHideMatching((UIView *)self, titles);
-    if (BPBool(BPKeyLiveShopping)) {
-        for (UIView *view in [((UIView *)self).subviews copy]) {
-            NSString *name = NSStringFromClass(view.class);
-            if ([name containsString:@"Shop"] || [name containsString:@"Shopping"]) {
-                view.hidden = YES;
-                view.alpha = 0;
-            }
+    BPApplyLiveBar(self);
+}
+- (void)layout {
+    %orig;
+    BPApplyLiveBar(self);
+}
+- (void)setGiftButtonHidden:(BOOL)hidden {
+    if (BPBool(BPKeyLiveGift)) hidden = YES;
+    %orig;
+}
+- (void)setGiftRedNoticeViewHidden:(BOOL)hidden {
+    if (BPBool(BPKeyLiveGift)) hidden = YES;
+    %orig;
+}
+- (void)setDanmakuSettingHidden:(BOOL)hidden {
+    if (BPBool(BPKeyLiveDanmakuSetting)) hidden = YES;
+    %orig;
+}
+%end
+
+%hook BBLiveVerticalBottomBar
+- (void)layoutSubviews {
+    %orig;
+    BPApplyLiveBar(self);
+}
+- (void)layout {
+    %orig;
+    BPApplyLiveBar(self);
+}
+- (void)setGiftButtonHidden:(BOOL)hidden {
+    if (BPBool(BPKeyLiveGift)) hidden = YES;
+    %orig;
+}
+- (void)setGiftRedNoticeViewHidden:(BOOL)hidden {
+    if (BPBool(BPKeyLiveGift)) hidden = YES;
+    %orig;
+}
+%end
+
+%hook BBLiveBottomBarEmotionModule
+- (void)setEmotionHidden:(BOOL)hidden {
+    if (BPBool(BPKeyLiveEmotion)) hidden = YES;
+    %orig;
+}
+%end
+
+%hook BBLivePoliticalFullScreenCenterBar
+- (void)layoutSubviews {
+    %orig;
+    BPApplyLiveCenterBar(self);
+}
+%end
+
+%hook BBLiveFullScreenCenterBar
+- (void)layoutSubviews {
+    %orig;
+    BPApplyLiveCenterBar(self);
+}
+%end
+
+%hook BBLiveFullScreenCenterBarHD
+- (void)layoutSubviews {
+    %orig;
+    BPApplyLiveCenterBar(self);
+}
+%end
+
+%hook BBLiveVerticalCenterBar
+- (void)layoutSubviews {
+    %orig;
+    BPApplyLiveCenterBar(self);
+}
+%end
+
+%hook BBLiveVerticalCenterBarHD
+- (void)layoutSubviews {
+    %orig;
+    BPApplyLiveCenterBar(self);
+}
+%end
+
+// MARK: - Live room / mine page
+
+%hook BBLiveRoomContainerViewControllerHD
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    if (BPBool(BPKeyLiveRecommend)) {
+        @try {
+            id recommendVC = [(id)self valueForKey:@"recommendVC"];
+            if (recommendVC) BPSetHidden([(id)recommendVC valueForKey:@"view"], YES);
+        } @catch (NSException *e) {
+            (void)e;
         }
     }
+    BPHideLiveEverywhere();
+}
+- (void)viewDidLayoutSubviews {
+    %orig;
+    BPHideLiveEverywhere();
 }
 %end
 
 %hook BBLiveRoomCommonViewController
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
-    BPHideLiveRepeated((UIViewController *)self);
+    BPHideLiveEverywhere();
 }
 - (void)viewDidLayoutSubviews {
     %orig;
-    NSSet *titles = BPLiveHiddenTitles();
-    BPHideMatching(((UIViewController *)self).view, titles);
-    BPHideLiveClassNames(((UIViewController *)self).view, titles);
+    BPHideLiveEverywhere();
 }
 %end
 
-%hook BBLiveRoomContainerViewControllerHD
+%hook BBLiveRoomRecommendViewControllerHD
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
-    BPHideLiveRepeated((UIViewController *)self);
-}
-- (void)viewDidLayoutSubviews {
-    %orig;
-    if (!BPBool(BPKeyLiveRecommend)) return;
-    @try {
-        id recommendVC = [(id)self valueForKey:@"recommendVC"];
-        if (recommendVC) {
-            UIView *view = [recommendVC valueForKey:@"view"];
-            view.hidden = YES;
-            view.alpha = 0;
-        }
-    } @catch (NSException *e) {
-        (void)e;
-    }
+    if (BPBool(BPKeyLiveRecommend)) BPSetHidden(((UIViewController *)self).view, YES);
 }
 %end
 
 %hook BBHD2PhoneUserSpaceHomeVC
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
-    for (NSNumber *delay in @[@0.2, @0.8, @1.8]) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)),
-                       dispatch_get_main_queue(), ^{
-            BPHideMatching(((UIViewController *)self).view, BPMineHiddenTitles());
-        });
-    }
+    BPMineHideEverywhere();
 }
 - (void)viewDidLayoutSubviews {
     %orig;
-    BPHideMatching(((UIViewController *)self).view, BPMineHiddenTitles());
+    BPMineHideEverywhere();
 }
 %end
+
+%ctor {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *timer) {
+            if (BPAnyWindowHasController(@"LiveRoom")) {
+                BPHideLiveEverywhere();
+            }
+            if (BPAnyWindowHasController(@"UserSpaceHome")) {
+                BPMineHideEverywhere();
+            }
+        }];
+    });
+}

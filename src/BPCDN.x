@@ -4,6 +4,7 @@
 #import "BPPreferences.h"
 
 static BOOL BPReorderingSegments = NO;
+static NSArray *BPSortedBackupURLs(NSArray *urls);
 
 static NSString *BPPrimaryHostForPreference(void) {
     NSString *preferred = BPString(BPKeyCDNPreferred) ?: @"auto";
@@ -81,15 +82,7 @@ static void BPReorderSegment(id segment) {
         }
         if (unique.count < 2) return;
 
-        NSArray *sorted = [unique sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
-            NSString *sa = [a isKindOfClass:[NSURL class]] ? [(NSURL *)a absoluteString] : a;
-            NSString *sb = [b isKindOfClass:[NSURL class]] ? [(NSURL *)b absoluteString] : b;
-            NSInteger ra = BPRankURLString(sa);
-            NSInteger rb = BPRankURLString(sb);
-            if (ra < rb) return NSOrderedAscending;
-            if (ra > rb) return NSOrderedDescending;
-            return [unique indexOfObject:a] < [unique indexOfObject:b] ? NSOrderedAscending : NSOrderedDescending;
-        }];
+        NSArray *sorted = BPSortedBackupURLs(unique);
 
         id best = sorted.firstObject;
         NSString *bestString = [best isKindOfClass:[NSURL class]] ? [(NSURL *)best absoluteString] : best;
@@ -106,6 +99,35 @@ static void BPReorderSegment(id segment) {
         BPReorderingSegments = NO;
         NSLog(@"[BiliPlus] CDN reorder failed: %@", e);
     }
+}
+
+static NSArray *BPSortedBackupURLs(NSArray *urls) {
+    if (![urls isKindOfClass:[NSArray class]] || urls.count < 2) return urls;
+    NSString *preferred = BPPrimaryHostForPreference();
+    NSMutableArray *unique = [NSMutableArray array];
+    NSMutableSet *seen = [NSMutableSet set];
+    for (id value in urls) {
+        NSString *string = [value isKindOfClass:[NSURL class]] ? [(NSURL *)value absoluteString] : value;
+        if (![string isKindOfClass:[NSString class]] || !string.length) continue;
+        if ([seen containsObject:string]) continue;
+        [seen addObject:string];
+        [unique addObject:value];
+    }
+    return [unique sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
+        NSString *sa = [a isKindOfClass:[NSURL class]] ? [(NSURL *)a absoluteString] : a;
+        NSString *sb = [b isKindOfClass:[NSURL class]] ? [(NSURL *)b absoluteString] : b;
+        NSString *ha = [NSURL URLWithString:sa].host.lowercaseString ?: @"";
+        NSString *hb = [NSURL URLWithString:sb].host.lowercaseString ?: @"";
+        if (preferred.length) {
+            BOOL pa = [ha isEqualToString:preferred];
+            BOOL pb = [hb isEqualToString:preferred];
+            if (pa != pb) return pa ? NSOrderedAscending : NSOrderedDescending;
+        }
+        NSInteger ra = BPRankURLString(sa);
+        NSInteger rb = BPRankURLString(sb);
+        if (ra != rb) return ra < rb ? NSOrderedAscending : NSOrderedDescending;
+        return NSOrderedSame;
+    }];
 }
 
 static void BPProcessStreams(NSArray *streams) {
@@ -152,6 +174,16 @@ static void BPAttachGesture(UIWindow *window) {
 %end
 
 %hook IJKMediaAssetStreamSegment
+- (id)url {
+    id value = %orig;
+    if (!BPBool(BPKeyCDNEnabled)) return value;
+    return BPRewriteCDNValue(value);
+}
+- (NSArray *)backupUrls {
+    NSArray *urls = %orig;
+    if (!BPBool(BPKeyCDNEnabled)) return urls;
+    return BPSortedBackupURLs(urls);
+}
 - (void)setBackupUrls:(NSArray *)urls {
     %orig;
     if (!BPReorderingSegments) BPReorderSegment(self);

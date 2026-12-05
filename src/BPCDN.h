@@ -8,6 +8,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) NSString *audioHost;
 @property(nonatomic, copy, nullable) NSString *videoURL;
 @property(nonatomic, copy, nullable) NSString *audioURL;
+@property(nonatomic, copy, nullable) NSArray<NSString *> *videoURLs;
+@property(nonatomic, copy, nullable) NSArray<NSString *> *audioURLs;
 @property(nonatomic, copy, nullable) NSString *bvid;
 + (instancetype)shared;
 - (void)capturePlayerItem:(id)item;

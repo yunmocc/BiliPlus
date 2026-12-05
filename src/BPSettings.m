@@ -40,7 +40,17 @@
 @property(nonatomic, copy) NSArray<BPSection *> *sections;
 @end
 
+NSArray<BPSection *> *BPRootSections(void);
+
 @implementation BPBiliPlusVC
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    if ([self.title isEqualToString:@"BiliPlus"]) {
+        self.sections = BPRootSections();
+        [self.tableView reloadData];
+    }
+}
 
 - (instancetype)initWithSections:(NSArray<BPSection *> *)sections title:(NSString *)title {
     self = [super initWithStyle:UITableViewStyleInsetGrouped];
@@ -214,11 +224,19 @@ NSArray<BPSection *> *BPRootSections(void) {
         NSString *name = pair[0];
         NSString *code = pair[1];
         BPSettingItem *choice = [BPSettingItem action:[NSString stringWithFormat:@"%@%@", [preferred isEqualToString:code] ? @"✓ " : @"", name]
-                                                    action:^{ BPSetString(BPKeyCDNPreferred, code); }];
+                                                    action:^{
+            BPSetString(BPKeyCDNPreferred, code);
+            UIViewController *top = BPTopViewController();
+            [top.navigationController popViewControllerAnimated:YES];
+        }];
         [preferredItems addObject:choice];
     }
     BPSettingItem *preferredItem = [BPSettingItem submenu:@"优先 CDN" children:preferredItems];
-    preferredItem.subtitle = [NSString stringWithFormat:@"当前：%@", preferred];
+    NSString *preferredName = @"自动选择";
+    for (NSArray *pair in preferredNames) {
+        if ([preferred isEqualToString:pair[1]]) preferredName = pair[0];
+    }
+    preferredItem.subtitle = [NSString stringWithFormat:@"当前：%@", preferredName];
 
     BPSection *cdn = [BPSection title:@"CDN" items:@[
         BPSwitch(@"CDN 优选", BPKeyCDNEnabled, YES),
@@ -243,7 +261,8 @@ NSArray<BPSection *> *BPRootSections(void) {
         BPSwitch(@"回顾/预告", @"sb.cat.preview", YES),
         BPSwitch(@"离题闲聊/玩笑", @"sb.cat.filler", YES),
         BPSwitch(@"音乐：非音乐部分", @"sb.cat.music_offtopic", YES),
-        [BPSettingItem action:@"服务器地址" action:^{ BPEditString(@"空降助手服务器", BPKeySBServer); }],
+        BPSwitch(@"前黑/后黑/填充", @"sb.cat.padding", YES),
+        [BPSettingItem action:@"服务器地址（可选）" action:^{ BPEditString(@"空降助手服务器", BPKeySBServer); }],
         [BPSettingItem action:@"私人用户 ID" action:^{ BPEditString(@"私人用户 ID", BPKeySBUserID); }],
         [BPSettingItem action:@"空降助手诊断" action:^{
             UIViewController *top = BPTopViewController();

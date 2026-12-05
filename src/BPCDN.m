@@ -29,6 +29,35 @@ static NSString *BPHostFromURLString(NSString *string) {
     return url.host.lowercaseString;
 }
 
+static NSArray<NSString *> *BPAllSegmentURLs(NSArray *streams) {
+    NSMutableArray *urls = [NSMutableArray array];
+    NSMutableSet *seen = [NSMutableSet set];
+    if (![streams isKindOfClass:[NSArray class]]) return urls;
+    for (id stream in streams) {
+        @try {
+            NSArray *segments = [stream valueForKey:@"segments"];
+            for (id segment in segments) {
+                NSString *primary = BPSegmentURL(segment);
+                if (primary.length && ![seen containsObject:primary]) {
+                    [seen addObject:primary];
+                    [urls addObject:primary];
+                }
+                NSArray *backups = [segment valueForKey:@"backupUrls"];
+                for (id value in backups) {
+                    NSString *string = BPURLString(value);
+                    if (string.length && ![seen containsObject:string]) {
+                        [seen addObject:string];
+                        [urls addObject:string];
+                    }
+                }
+            }
+        } @catch (NSException *e) {
+            (void)e;
+        }
+    }
+    return urls;
+}
+
 @implementation BPMediaRegistry
 
 + (instancetype)shared {
@@ -62,6 +91,11 @@ static NSString *BPHostFromURLString(NSString *string) {
             self.audioURL = audioURL;
             self.audioHost = BPHostFromURLString(audioURL);
         }
+        NSArray *videoURLs = BPAllSegmentURLs(videos);
+        NSArray *audioURLs = BPAllSegmentURLs(audios);
+        if (!videoURLs.count) videoURLs = BPAllSegmentURLs([item valueForKey:@"streams"]);
+        if (videoURLs.count) self.videoURLs = videoURLs;
+        if (audioURLs.count) self.audioURLs = audioURLs;
     } @catch (NSException *e) {
         (void)e;
     }
@@ -110,53 +144,63 @@ void BPShowPlaybackInfo(void) {
 }
 
 void BPRunCDNSpeedTest(void) {
-    NSArray<NSString *> *hosts = @[
-        @"upos-sz-mirrorali.bilivideo.com",
-        @"upos-sz-mirrorcos.bilivideo.com",
-        @"upos-sz-mirrorhw.bilivideo.com",
-        @"upos-sz-mirrorhwo1.bilivideo.com",
-        @"upos-sz-mirror08c.bilivideo.com",
-        @"cn-hbxy-cu-01-11.bilivideo.com",
-    ];
+    BPMediaRegistry *registry = [BPMediaRegistry shared];
+    NSMutableArray<NSString *> *urls = [NSMutableArray array];
+    if (registry.videoURL.length) [urls addObject:registry.videoURL];
+    if (registry.audioURL.length) [urls addObject:registry.audioURL];
+    [urls addObjectsFromArray:registry.videoURLs ?: @[]];
+    [urls addObjectsFromArray:registry.audioURLs ?: @[]];
+
+    NSMutableDictionary<NSString *, NSString *> *hostURLs = [NSMutableDictionary dictionary];
+    NSMutableSet *seen = [NSMutableSet set];
+    for (NSString *string in urls) {
+        if (![string isKindOfClass:[NSString class]] || !string.length) continue;
+        if ([seen containsObject:string]) continue;
+        [seen addObject:string];
+        NSURL *url = [NSURL URLWithString:string];
+        NSString *host = url.host.lowercaseString;
+        if (host.length && !hostURLs[host]) hostURLs[host] = string;
+    }
 
     UIViewController *top = BPTopViewController();
+    if (!hostURLs.count) {
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"CDN 测速"
+                                                                       message:@"请先播放一个视频，再运行测速。"
+                                                                preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"关闭" style:UIAlertActionStyleCancel handler:nil]];
+        if (top) [top presentViewController:alert animated:YES completion:nil];
+        return;
+    }
+
     UIAlertController *loading = [UIAlertController alertControllerWithTitle:@"CDN 测速"
                                                                      message:@"正在下载 1MB 测试数据…"
                                                               preferredStyle:UIAlertControllerStyleAlert];
     if (top) [top presentViewController:loading animated:YES completion:nil];
 
     dispatch_group_t group = dispatch_group_create();
-    NSMutableArray<NSString *> *results = [NSMutableArray array];
+    NSMutableArray<NSDictionary *> *results = [NSMutableArray array];
     NSLock *lock = [NSLock new];
-    NSString *current = [BPMediaRegistry shared].videoURL;
 
-    for (NSString *host in hosts) {
+    for (NSString *host in hostURLs) {
         dispatch_group_enter(group);
-        NSString *testURL = nil;
-        if (current.length) {
-            NSURLComponents *components = [NSURLComponents componentsWithString:current];
-            components.host = host;
-            testURL = components.URL.absoluteString;
-        }
-        if (!testURL.length) testURL = [NSString stringWithFormat:@"https://%@/", host];
-
-        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:testURL]];
+        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:hostURLs[host]]];
         request.HTTPMethod = @"GET";
         [request setValue:@"bytes=0-1048575" forHTTPHeaderField:@"Range"];
-        request.timeoutInterval = 8.0;
+        [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
+        request.timeoutInterval = 10.0;
         CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
         NSURLSessionDataTask *task = [NSURLSession.sharedSession dataTaskWithRequest:request
                                                                   completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
             CFAbsoluteTime cost = CFAbsoluteTimeGetCurrent() - start;
-            NSString *line;
+            NSDictionary *result;
             if (error || data.length == 0) {
-                line = [NSString stringWithFormat:@"%@  失败  %.0fms", host, cost * 1000.0];
+                result = @{@"host": host, @"speed": @0, @"bytes": @0, @"ok": @NO};
             } else {
                 double speed = (data.length / 1024.0 / 1024.0) / MAX(cost, 0.001);
-                line = [NSString stringWithFormat:@"%@  %.2f MB/s  %luKB", host, speed, (unsigned long)(data.length / 1024)];
+                result = @{@"host": host, @"speed": @(speed), @"bytes": @(data.length), @"ok": @YES};
             }
             [lock lock];
-            [results addObject:line];
+            [results addObject:result];
             [lock unlock];
             dispatch_group_leave(group);
         }];
@@ -167,11 +211,22 @@ void BPRunCDNSpeedTest(void) {
         [loading dismissViewControllerAnimated:YES completion:^{
             UIViewController *currentVC = BPTopViewController();
             if (!currentVC) return;
-            NSArray *sorted = [results sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
-                return [a compare:b];
+            NSArray *sorted = [results sortedArrayUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+                return [b[@"speed"] compare:a[@"speed"]];
             }];
+            NSMutableArray<NSString *> *lines = [NSMutableArray array];
+            for (NSDictionary *result in sorted) {
+                if ([result[@"ok"] boolValue]) {
+                    [lines addObject:[NSString stringWithFormat:@"%@  %.2f MB/s  %luKB",
+                                      result[@"host"],
+                                      [result[@"speed"] doubleValue],
+                                      (unsigned long)([result[@"bytes"] unsignedIntegerValue] / 1024)]];
+                } else {
+                    [lines addObject:[NSString stringWithFormat:@"%@  连接失败", result[@"host"]]];
+                }
+            }
             UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"CDN 下载测速"
-                                                                           message:[sorted componentsJoinedByString:@"\n"]
+                                                                           message:[lines componentsJoinedByString:@"\n"]
                                                                     preferredStyle:UIAlertControllerStyleAlert];
             [alert addAction:[UIAlertAction actionWithTitle:@"关闭" style:UIAlertActionStyleCancel handler:nil]];
             [currentVC presentViewController:alert animated:YES completion:nil];
