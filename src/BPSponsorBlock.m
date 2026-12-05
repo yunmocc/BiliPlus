@@ -353,7 +353,7 @@ static NSString *BPSponsorServer(void) {
     [text appendFormat:@"自定义服务器：%@\n", BPSponsorServer()];
     [text appendFormat:@"自动跳过：%@\n", BPBool(BPKeySBAutoSkip) ? @"开" : @"关"];
     [text appendFormat:@"显示按钮：%@\n", BPBool(BPKeySBShowButton) ? @"开" : @"关"];
-    [text appendFormat:@"\n官方在线服务已于 2026-12-05 停止，离线库为 2026-12-04 快照。"];
+    [text appendFormat:@"\n官方在线服务已于 2026-12-05 停止，离线库为 2026-12-04 快照。\n数据来源：BilibiliSponsorBlock 社区（GPL-3.0）"];
     return text;
 }
 
